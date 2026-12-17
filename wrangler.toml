@@ -1,0 +1,22 @@
+# Cloudflare config example — sirf naam, koi secret value nahi.
+# Asli values Cloudflare dashboard / GitHub Secrets me rakho.
+# Deploy: npx wrangler pages deploy web --project-name trinetra
+name = "trinetra"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "web"
+
+# Public vars (secret nahi). API_BASE backend ka public pata hoga.
+[vars]
+API_BASE = ""
+APPWRITE_ENDPOINT = ""
+APPWRITE_PROJECT_ID = ""
+
+# R2 media storage (bucket naam deploy ke samay bharna hoga)
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "trinetra-media"
+
+# Secrets (wrangler secret put / dashboard se, yahan kabhi nahi):
+# CLOUDFLARE_API_TOKEN, APPWRITE_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY,
+# META_API_KEY, DEEPSEEK_API_KEY, MANUS_API_KEY, EMERGENT_API_KEY,
+# GROQ_API_KEY, PAYPAL_SECRET, PADDLE_KEY, ADYEN_KEY, ZEGOCLOUD_APP_SIGN
