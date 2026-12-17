@@ -1,0 +1,1 @@
+{"hosting":{"headers":[{"headers":[{"key":"Cache-Control","value":"public, max-age=3600"}],"source":"**/*.@(js|css|svg)"}],"ignore":["firebase.json","**/.*","**/node_modules/**"],"public":"web"}}
