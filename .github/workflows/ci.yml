@@ -1,0 +1,30 @@
+name: TriNetra CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-and-web:
+    name: Backend tests + web check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Backend tests
+        working-directory: backend
+        run: npm test
+      - name: Web JavaScript syntax check
+        run: node --check web/app.js
+      - name: No AWS check
+        run: |
+          if grep -RInE 'AWS_ACCESS_KEY|AWS_SECRET|aws-sdk' --exclude-dir=.git --exclude-dir=node_modules backend/src web app/lib .env.example; then echo 'AWS reference mila'; exit 1; fi
+          echo 'AWS check saaf hai.'
