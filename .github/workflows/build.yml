@@ -1,0 +1,91 @@
+name: TriNetra Builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  API_BASE: ${{ vars.API_BASE }}
+  APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT }}
+  APPWRITE_PROJECT_ID: ${{ vars.APPWRITE_PROJECT_ID }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: web
+            os: ubuntu-latest
+            build: flutter build web --release
+            artifact: app/build/web
+          - target: android
+            os: ubuntu-latest
+            build: flutter build apk --release && flutter build appbundle --release
+            artifact: |
+              app/build/app/outputs/flutter-apk/app-release.apk
+              app/build/app/outputs/bundle/release/app-release.aab
+          - target: windows
+            os: windows-latest
+            build: flutter build windows --release
+            artifact: app/build/windows/x64/runner/Release
+          - target: linux
+            os: ubuntu-latest
+            build: flutter build linux --release
+            artifact: app/build/linux/x64/release/bundle
+          - target: macos
+            os: macos-latest
+            build: flutter build macos --release
+            artifact: app/build/macos/Build/Products/Release
+          - target: ios
+            os: macos-latest
+            build: flutter build ios --release --no-codesign
+            artifact: app/build/ios/iphoneos/Runner.app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Linux desktop dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - name: Generate platform folders
+        shell: bash
+        run: |
+          cd app
+          cp -R lib /tmp/trinetra-lib-backup
+          cp pubspec.yaml /tmp/trinetra-pubspec-backup.yaml
+          flutter create --platforms=android,ios,web,windows,macos,linux --project-name trinetra .
+          rm -rf lib
+          cp -R /tmp/trinetra-lib-backup lib
+          cp /tmp/trinetra-pubspec-backup.yaml pubspec.yaml
+          rm -rf test
+      - name: Dependencies
+        working-directory: app
+        run: flutter pub get
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze
+      - name: Build
+        working-directory: app
+        shell: bash
+        run: |
+          ${{ matrix.build }} --dart-define=API_BASE="$API_BASE" --dart-define=APPWRITE_ENDPOINT="$APPWRITE_ENDPOINT" --dart-define=APPWRITE_PROJECT_ID="$APPWRITE_PROJECT_ID"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: trinetra-${{ matrix.target }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
