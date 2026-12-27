@@ -42,3 +42,22 @@ body.dark .plan, body.dark .downloads li { border-color: #ffffff33; }
 .media-viewer-body pre { text-align: left; white-space: pre-wrap; word-break: break-word; }
 .media-thumb { max-width: 100%; max-height: 320px; border-radius: 10px; cursor: pointer; display: block; }
 .translate-out { white-space: pre-wrap; }
+
+/* Facebook/WhatsApp jaisa roop: pehle login, phir feed + neeche patti */
+:root{--accent:#b8860b;--gold:#d4af37}
+body{background:#f0f2f5;color:#111}
+header .logo{width:110px;height:110px;border-radius:24px}
+.login-card{max-width:420px;margin:1rem auto;background:#fff;border-radius:16px;padding:1.4rem;box-shadow:0 4px 24px #0002;border-top:0}
+.login-card input{width:100%;padding:.8rem;font-size:1rem}
+.login-card button{width:100%;padding:.85rem;font-size:1.05rem;border-radius:10px}
+#register-btn{background:#42b72a}
+body:not(.logged-in) .bottom-nav,body:not(.logged-in) main section:not(#login-section),body:not(.logged-in) footer{display:none}
+body.logged-in #login-section{display:none}
+body.logged-in header{padding-top:.6rem} body.logged-in header .logo{width:48px;height:48px}
+body.logged-in header p{display:none}
+main section{background:#fff;border-radius:14px;padding:1rem;margin:.8rem 0;border-top:0;box-shadow:0 1px 6px #0001}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;display:flex;justify-content:space-around;padding:.35rem 0 calc(.35rem + env(safe-area-inset-bottom));z-index:40}
+.bottom-nav a{display:flex;flex-direction:column;align-items:center;font-size:1.25rem;color:#555}
+.bottom-nav a span{font-size:.65rem}
+body.logged-in{padding-bottom:76px}
+body.dark{background:#111827} body.dark main section,body.dark .login-card,body.dark .bottom-nav{background:#1f2937;color:#f3f4f6}

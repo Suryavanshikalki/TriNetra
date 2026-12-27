@@ -1,46 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TriNetra logo — Shiv Trinetra, khuli teesri aankh">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TriNetra logo — sunehra Shiv Trinetra, khuli teesri aankh">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#172554"/>
-      <stop offset="0.55" stop-color="#1d4ed8"/>
-      <stop offset="1" stop-color="#6d28d9"/>
+      <stop offset="0" stop-color="#2a1608"/>
+      <stop offset="0.55" stop-color="#140b06"/>
+      <stop offset="1" stop-color="#000000"/>
     </linearGradient>
-    <radialGradient id="iris" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#fbbf24"/>
-      <stop offset="0.65" stop-color="#f97316"/>
-      <stop offset="1" stop-color="#c2410c"/>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3b0"/>
+      <stop offset="0.28" stop-color="#f6c453"/>
+      <stop offset="0.55" stop-color="#d9940d"/>
+      <stop offset="0.78" stop-color="#ffe08a"/>
+      <stop offset="1" stop-color="#b96a00"/>
+    </linearGradient>
+    <radialGradient id="face" cx="0.5" cy="0.34" r="0.78">
+      <stop offset="0" stop-color="#ffe9a8"/>
+      <stop offset="0.55" stop-color="#e9a83a"/>
+      <stop offset="1" stop-color="#a85d08"/>
+    </radialGradient>
+    <radialGradient id="iris" cx="0.42" cy="0.38" r="0.72">
+      <stop offset="0" stop-color="#fff7cc"/>
+      <stop offset="0.38" stop-color="#ffb703"/>
+      <stop offset="0.72" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#9a3412"/>
     </radialGradient>
   </defs>
 
-  <!-- App-icon chaukor, Facebook/Instagram jaisa saaf aakar -->
+  <!-- Professional app-icon background: warm black, no blue -->
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="98" fill="none" stroke="url(#gold)" stroke-width="5" opacity="0.9"/>
+  <circle cx="256" cy="256" r="205" fill="none" stroke="url(#gold)" stroke-width="3" opacity="0.38"/>
 
-  <!-- Tripundra: maathe par teen bhasm rekha, teesri aankh ke peeche -->
-  <g fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="13" stroke-linecap="round">
-    <path d="M150 118 Q256 88 362 118"/>
-    <path d="M140 168 Q256 136 372 168"/>
-    <path d="M150 218 Q256 188 362 218"/>
+  <!-- Jata / top knot -->
+  <circle cx="256" cy="76" r="38" fill="url(#gold)"/>
+  <path d="M226 62 Q256 38 286 62 M220 82 Q256 58 292 82" fill="none" stroke="#7c4303" stroke-width="6" stroke-linecap="round" opacity="0.65"/>
+  <!-- Crescent moon -->
+  <path d="M330 48 A34 34 0 1 0 330 116 A27 27 0 1 1 330 48 Z" fill="url(#gold)"/>
+
+  <!-- Golden face -->
+  <path d="M256 96 C348 96 398 168 398 266 C398 374 338 452 256 452 C174 452 114 374 114 266 C114 168 164 96 256 96 Z" fill="url(#face)"/>
+  <!-- Hair sides -->
+  <path d="M114 266 C106 154 170 88 256 88 C342 88 406 154 398 266 C388 178 344 132 256 132 C168 132 124 178 114 266 Z" fill="#3a210c"/>
+  <path d="M132 244 C150 166 196 126 256 126 C316 126 362 166 380 244" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Tripundra -->
+  <g fill="none" stroke="#fff8dc" stroke-width="10" stroke-linecap="round" opacity="0.96">
+    <path d="M164 174 Q256 152 348 174"/>
+    <path d="M158 206 Q256 184 354 206"/>
+    <path d="M164 238 Q256 216 348 238"/>
   </g>
 
-  <!-- Teesri aankh KHULI hui: safed hissa, narangi putli, kaala taara -->
-  <path d="M256 62 C316 132 316 206 256 276 C196 206 196 132 256 62 Z"
-        fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
-  <circle cx="256" cy="169" r="47" fill="url(#iris)"/>
-  <circle cx="256" cy="169" r="22" fill="#111827"/>
-  <circle cx="240" cy="152" r="9" fill="#ffffff"/>
-  <!-- Aankh ke upar-neeche ki palko ki rekha, khula hona saaf dikhe -->
-  <path d="M256 62 C316 132 316 206 256 276" fill="none" stroke="#f97316" stroke-width="7" stroke-linecap="round"/>
-  <path d="M256 62 C196 132 196 206 256 276" fill="none" stroke="#f97316" stroke-width="7" stroke-linecap="round"/>
+  <!-- OPEN third eye, vertical in the forehead -->
+  <path d="M256 126 C298 174 298 230 256 278 C214 230 214 174 256 126 Z" fill="#fffdf2" stroke="#6b3403" stroke-width="7" stroke-linejoin="round"/>
+  <circle cx="256" cy="202" r="34" fill="url(#iris)"/>
+  <circle cx="256" cy="202" r="16" fill="#160b03"/>
+  <circle cx="244" cy="190" r="7" fill="#ffffff"/>
+  <!-- small flame spark above pupil, eye remains clearly open -->
+  <path d="M256 150 C266 164 266 176 256 186 C246 176 246 164 256 150 Z" fill="#ff7a00" opacity="0.9"/>
 
-  <!-- Do aankhein: baayein aur daayein, khuli hui -->
-  <g stroke-linejoin="round">
-    <path d="M72 368 Q158 300 244 368 Q158 436 72 368 Z" fill="#ffffff"/>
-    <path d="M268 368 Q354 300 440 368 Q354 436 268 368 Z" fill="#ffffff"/>
+  <!-- Brows -->
+  <g fill="none" stroke="#3a210c" stroke-width="14" stroke-linecap="round">
+    <path d="M128 300 Q182 274 234 298"/>
+    <path d="M278 298 Q330 274 384 300"/>
   </g>
-  <circle cx="158" cy="368" r="30" fill="#1d4ed8"/>
-  <circle cx="354" cy="368" r="30" fill="#1d4ed8"/>
-  <circle cx="158" cy="368" r="14" fill="#111827"/>
-  <circle cx="354" cy="368" r="14" fill="#111827"/>
-  <circle cx="148" cy="357" r="6" fill="#ffffff"/>
-  <circle cx="344" cy="357" r="6" fill="#ffffff"/>
+
+  <!-- Two open eyes -->
+  <path d="M132 330 Q182 294 232 330 Q182 364 132 330 Z" fill="#fffdf2" stroke="#6b3403" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M280 330 Q330 294 380 330 Q330 364 280 330 Z" fill="#fffdf2" stroke="#6b3403" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="182" cy="330" r="20" fill="#7c4303"/>
+  <circle cx="330" cy="330" r="20" fill="#7c4303"/>
+  <circle cx="182" cy="330" r="10" fill="#160b03"/>
+  <circle cx="330" cy="330" r="10" fill="#160b03"/>
+  <circle cx="175" cy="322" r="4.5" fill="#ffffff"/>
+  <circle cx="323" cy="322" r="4.5" fill="#ffffff"/>
+
+  <!-- Nose and calm lips -->
+  <path d="M256 338 L243 386 Q256 397 271 386" fill="none" stroke="#8a4b0f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M204 420 Q256 444 308 420 Q256 433 204 420 Z" fill="#8f3b1d"/>
+  <path d="M204 420 Q256 442 308 420" fill="none" stroke="#64260f" stroke-width="6" stroke-linecap="round"/>
 </svg>

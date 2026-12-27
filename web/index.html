@@ -16,29 +16,18 @@
   <p class="status" id="api-status">सर्वर जाँच हो रही है…</p>
 </header>
 
-<nav aria-label="मुख्य मेनू" class="main-nav">
-  <a href="#social-section">Home</a>
-  <a href="#social-section">Reels</a>
-  <a href="#menu-section">Friends</a>
-  <a href="#wallet-section">Dashboard</a>
-  <a href="#menu-section">Notifications</a>
-  <a href="#profile-section">Profile</a>
-  <a href="#messenger-section">Messenger</a>
-  <a href="#ai-section">AI</a>
-  <a href="#market-section">Marketplace</a>
-  <a href="#settings-section">Settings</a>
+<nav aria-label="मुख्य मेनू" class="main-nav bottom-nav">
+  <a href="#social-section">🏠<span>Home</span></a>
+  <a href="#social-section">🎬<span>Reels</span></a>
+  <a href="#menu-section">👥<span>Friends</span></a>
+  <a href="#wallet-section">📊<span>Dashboard</span></a>
+  <a href="#menu-section">🔔<span>Notifications</span></a>
+  <a href="#profile-section">👤<span>Profile</span></a>
 </nav>
 
 <main>
-  <section aria-labelledby="download-h">
-    <h2 id="download-h">Download</h2>
-    <p id="os-line">आपका डिवाइस पहचाना जा रहा है…</p>
-    <ul id="download-list" class="downloads"></ul>
-    <p class="note">नोट: ऐप बिल्ड GitHub Actions से बनेंगे (docs/DEPLOY.md)। यहाँ कोई नकली डाउनलोड लिंक नहीं दिया गया है — बिल्ड तैयार होते ही असली लिंक यहाँ आएँगे। वेब संस्करण यही पन्ना है।</p>
-  </section>
-
-  <section aria-labelledby="login-h">
-    <h2 id="login-h">लॉगिन / नया खाता</h2>
+  <section aria-labelledby="login-h" id="login-section" class="login-card">
+    <h2 id="login-h">TriNetra me login karo</h2>
     <p>मालिक अपने Gmail से लॉगिन करेगा तो सब कुछ मुफ़्त चलेगा, बाकी सबके लिए नीचे वाले मूल्य लगेंगे। पासवर्ड सीधे Appwrite को जाता है, यहाँ सहेजा नहीं जाता।</p>
     <form id="auth-form">
       <label for="auth-name">नाम (सिर्फ़ नया खाता)</label>
@@ -54,6 +43,7 @@
     <p id="auth-result" role="status"></p>
     <p class="note">Appwrite सेटअप न हो तो सर्वर साफ़ बताएगा कि क्या बाकी है — नकली लॉगिन नहीं दिखेगा।</p>
   </section>
+
 
   <section aria-labelledby="profile-h" id="profile-section" hidden>
     <h2 id="profile-h">मेरी प्रोफ़ाइल</h2>
@@ -201,9 +191,17 @@
   </section>
 
 
-  <section aria-labelledby="menu-h" id="menu-section">
+  <section aria-labelledby="menu-h" id="menu-section" hidden>
     <h2 id="menu-h">Menu</h2>
+  <section aria-labelledby="download-h">
+    <h3 id="download-h">Download — sabhi OS</h3>
+    <p id="os-line">आपका डिवाइस पहचाना जा रहा है…</p>
+    <ul id="download-list" class="downloads"></ul>
+    <p class="note">नोट: ऐप बिल्ड GitHub Actions से बनेंगे (docs/DEPLOY.md)। यहाँ कोई नकली डाउनलोड लिंक नहीं दिया गया है — बिल्ड तैयार होते ही असली लिंक यहाँ आएँगे। वेब संस्करण यही पन्ना है।</p>
+  </section>
+
     <ul>
+      <li><a href="#messenger-section">Messenger</a> · <a href="#ai-section">TriNetra AI</a> · <a href="#market-section">Marketplace</a> · <a href="#settings-section">Settings</a> · <a href="#complaint-section">शिकायत</a></li>
       <li>Friends — म्यूचुअल नियम backend में है, फ्रेंड सूची का setup baki है</li>
       <li>Memories — setup baki</li>
       <li>Saved — setup baki</li>

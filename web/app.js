@@ -5,7 +5,7 @@
 // 3) Real register/login/logout + profile via backend -> Appwrite.
 //    Errors are shown honestly; no fake login success.
 
-const API_BASE = '';
+const API_BASE = 'https://trinetra-umys.onrender.com';
 
 
 // Sentry crash reporting (DSN backend se; na mile to chup-chaap band).
@@ -130,6 +130,8 @@ const getToken = () => sessionStorage.getItem(TOKEN_KEY);
 const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY));
 
 function showAuthState(user, isOwner) {
+  document.body.classList.toggle('logged-in', !!user);
+  document.getElementById('menu-section').hidden = !user;
   document.getElementById('logout-btn').hidden = !user;
   document.getElementById('profile-section').hidden = !user;
   const out = document.getElementById('auth-result');
