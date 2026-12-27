@@ -1,4 +1,4 @@
-// Phase 4 routes: messenger, calls, wallet, payments (4 gateways),
+// Phase 4 routes: messenger, calls, wallet, payments (PayU/Braintree+PayPal/Paddle),
 // ads config, AI modes, translation, disaster alerts.
 //
 // Honest rules (same as earlier phases):
@@ -21,12 +21,14 @@ import { splitRevenue, walletBalance, round2 } from './revenue.js';
 import { createPayuAdapter } from './payments/payu.js';
 import { createBraintreePaypalAdapter } from './payments/braintree-paypal.js';
 import { createPaddleAdapter } from './payments/paddle.js';
-import { createAdyenAdapter } from './payments/adyen.js';
 import {
   AI_MODES, AI_PROVIDERS, configuredProviders, evaluateAiAccess,
   applyAiUsage, callProvider,
 } from './ai.js';
-import { createCallToken, adsConfig, translateText, filterAlerts } from './services.js';
+import { createCallToken, adsConfig, filterAlerts } from './services.js';
+import { translateText, dubAudio, translateFile, translateCallChunk } from './translate.js';
+import { CONNECTORS, newWorkspace, joinWorkspace, isMember, rechargeShared, spendShared, useConnector } from './agent.js';
+import { runSuperAgent, writeAgentFile, readAgentFile, listAgentFiles, deleteAgentFile, runCode, browseFetch, webSearch, rememberFact, ensureAgentState } from './super-agent.js';
 
 export const OWNER_CHAT_ID = 'kalki-owner';
 export const BROADCAST_ID = 'kalki-broadcast';
@@ -44,7 +46,6 @@ export function createPhase4Handler(ctx) {
     payu: createPayuAdapter({ env }),
     'braintree-paypal': createBraintreePaypalAdapter({ env, fetchImpl }),
     paddle: createPaddleAdapter({ env, fetchImpl }),
-    adyen: createAdyenAdapter({ env, fetchImpl }),
   };
 
   function send503(res, error, missing, message) {
@@ -391,8 +392,8 @@ export function createPhase4Handler(ctx) {
       } catch (err) { sendAppwriteError(res, err); return true; }
       const token = createCallToken({ env, userId: auth.user.id, roomId });
       if (!token.ok) {
-        send503(res, 'zego-not-configured', token.missing,
-          'ZEGOCLOUD setup baki hai — server env me ye naam bharne honge. Koi fake call token nahi banaya gaya.');
+        send503(res, 'agora-not-configured', token.missing,
+          'Agora setup baki hai — server env me ye naam bharne honge. Koi fake call token nahi banaya gaya.');
         return true;
       }
       sendJson(res, 200, { ok: true, ...token });
@@ -468,6 +469,18 @@ export function createPhase4Handler(ctx) {
           id: a.id, name: a.name, configured: a.missing().length === 0, missing: a.missing(),
         })),
       });
+      return true;
+    }
+    if (path === '/api/payments/braintree/client-token' && req.method === 'GET') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      try {
+        const result = await adapters['braintree-paypal'].createClientToken();
+        if (!result.ok) return send503(res, 'braintree-not-configured', result.missing,
+          'Braintree setup baki hai. Koi fake token nahi banaya gaya.'), true;
+        sendJson(res, 200, { ok: true, ...result });
+      } catch (err) {
+        sendJson(res, 502, { ok: false, error: 'braintree-error', message: err.message });
+      }
       return true;
     }
     if (path === '/api/payments/checkout' && req.method === 'POST') {
@@ -670,7 +683,7 @@ export function createPhase4Handler(ctx) {
         });
         if (!result.ok) {
           send503(res, 'translation-not-configured', result.missing,
-            'Google Cloud Translation setup baki hai. Koi nakli anuvaad nahi diya gaya.');
+            'AI kunji setup baki hai. Koi nakli anuvaad nahi diya gaya.');
           return true;
         }
         sendJson(res, 200, result);
@@ -678,6 +691,213 @@ export function createPhase4Handler(ctx) {
         sendJson(res, 502, { ok: false, error: 'translation-error', message: err.message });
       }
       return true;
+    }
+
+
+    // Audio/video dubbing + file/PDF anuvaad (maujuda AI kunji, Google nahi)
+    if ((path === '/api/dub' || path === '/api/translate/audio') && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      if (!body.audioBase64 || !body.targetLanguage) {
+        sendJson(res, 400, { ok: false, error: 'audioBase64-and-targetLanguage-required' }); return true;
+      }
+      try {
+        const result = await dubAudio({ env, fetchImpl, audioBase64: body.audioBase64,
+          mimeType: clean(body.mimeType, 60) || 'audio/webm',
+          targetLanguage: clean(body.targetLanguage, 20) });
+        if (!result.ok) { send503(res, 'dubbing-not-configured', result.missing || [], 'AI kunji setup baki hai.'); return true; }
+        sendJson(res, 200, result);
+      } catch (err) { sendJson(res, 502, { ok: false, error: 'dubbing-error', message: err.message }); }
+      return true;
+    }
+    if (path === '/api/translate/file' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      if (!body.fileBase64 || !body.targetLanguage) {
+        sendJson(res, 400, { ok: false, error: 'fileBase64-and-targetLanguage-required' }); return true;
+      }
+      try {
+        const result = await translateFile({ env, fetchImpl, fileBase64: body.fileBase64,
+          fileName: clean(body.fileName, 200), mimeType: clean(body.mimeType, 80),
+          targetLanguage: clean(body.targetLanguage, 20) });
+        if (!result.ok && result.missing) { send503(res, 'translation-not-configured', result.missing, 'AI kunji setup baki hai.'); return true; }
+        sendJson(res, result.ok ? 200 : 422, result);
+      } catch (err) { sendJson(res, 502, { ok: false, error: 'translation-error', message: err.message }); }
+      return true;
+    }
+
+
+    // Call anuvaad dono taraf: bolne wale ki awaaz ka tukda -> sunne
+    // wale ki bhasha me awaaz + caption. Dono taraf yahi rasta.
+    if (path === '/api/calls/translate' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      if (!body.audioBase64 || !body.listenerLanguage) {
+        sendJson(res, 400, { ok: false, error: 'audioBase64-and-listenerLanguage-required' }); return true;
+      }
+      try {
+        const result = await translateCallChunk({ env, fetchImpl, audioBase64: body.audioBase64,
+          mimeType: clean(body.mimeType, 60) || 'audio/webm',
+          speakerLanguage: clean(body.speakerLanguage, 20) || undefined,
+          listenerLanguage: clean(body.listenerLanguage, 20) });
+        if (!result.ok) { send503(res, 'call-translation-not-configured', result.missing || [], 'AI kunji setup baki hai.'); return true; }
+        sendJson(res, 200, result);
+      } catch (err) { sendJson(res, 502, { ok: false, error: 'call-translation-error', message: err.message }); }
+      return true;
+    }
+
+
+    // ===== Personal AI agent: shared workspace, connector, network =====
+    async function loadWs(id){ const d=await appwrite.getDocument('groups',id); if(!d) return null; try{return JSON.parse(d.stateJson||'null');}catch{return null;} }
+    async function saveWs(ws){ return appwrite.upsertDocument('groups',ws.id,{pairKey:'agent-workspace',stateJson:JSON.stringify(ws),updatedAt:nowIso()}); }
+    if (path === '/api/agent/connectors' && req.method === 'GET') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      let connected=[]; try{ const d=await appwrite.getDocument('userSettings',auth.user.id); connected=Object.keys(JSON.parse(d?.connectorsJson||'{}')); }catch{}
+      sendJson(res,200,{ok:true,connectors:CONNECTORS.map(c=>({...c,connected:connected.includes(c.id)}))}); return true;
+    }
+    if (path === '/api/agent/connectors/connect' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      if(!CONNECTORS.some(c=>c.id===body.connectorId)||!body.token){sendJson(res,400,{ok:false,error:'connectorId-and-token-required'});return true;}
+      try{ const d=await appwrite.getDocument('userSettings',auth.user.id); const map=JSON.parse(d?.connectorsJson||'{}'); map[body.connectorId]=String(body.token);
+        await appwrite.upsertDocument('userSettings',auth.user.id,{userId:auth.user.id,connectorsJson:JSON.stringify(map),updatedAt:nowIso()});
+        sendJson(res,200,{ok:true,connectorId:body.connectorId,connected:true}); }catch(err){sendAppwriteError(res,err);} return true;
+    }
+    if (path === '/api/agent/connectors/use' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      try{ const d=await appwrite.getDocument('userSettings',auth.user.id); const map=JSON.parse(d?.connectorsJson||'{}');
+        const r=await useConnector({connectorId:body.connectorId,token:map[body.connectorId],fetchImpl});
+        sendJson(res,r.ok?200:503,r); }catch(err){sendJson(res,502,{ok:false,error:'connector-error',message:err.message});} return true;
+    }
+    if (path === '/api/agent/workspace' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      const ws=newWorkspace({id:randomUUID().replace(/-/g,'').slice(0,32),name:clean(body.name,100),mode:body.mode,ownerId:auth.user.id,now:nowIso()});
+      try{ await saveWs(ws); sendJson(res,201,{ok:true,workspace:ws}); }catch(err){sendAppwriteError(res,err);} return true;
+    }
+    if ((path === '/api/agent/workspace/join' || path === '/api/agent/network/join') && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      try{ const ws=await loadWs(clean(body.workspaceId,100)); if(!ws){sendJson(res,404,{ok:false,error:'workspace-not-found'});return true;}
+        joinWorkspace(ws,auth.user.id); await saveWs(ws); sendJson(res,200,{ok:true,workspace:ws}); }catch(err){sendAppwriteError(res,err);} return true;
+    }
+    if (path === '/api/agent/workspace' && req.method === 'GET') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      try{ const ws=await loadWs(clean(url.searchParams.get('id'),100)); if(!ws){sendJson(res,404,{ok:false,error:'workspace-not-found'});return true;}
+        if(!isMember(ws,auth.user.id)&&!auth.isOwner){sendJson(res,403,{ok:false,error:'not-a-member'});return true;}
+        sendJson(res,200,{ok:true,workspace:ws}); }catch(err){sendAppwriteError(res,err);} return true;
+    }
+    if (path === '/api/agent/workspace/message' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      try{ const ws=await loadWs(clean(body.workspaceId,100)); if(!ws||!isMember(ws,auth.user.id)){sendJson(res,403,{ok:false,error:'not-a-member'});return true;}
+        ws.messages.push({userId:auth.user.id,kind:'text',text:clean(body.text,20000),at:nowIso()}); await saveWs(ws);
+        sendJson(res,200,{ok:true,workspace:ws}); }catch(err){sendAppwriteError(res,err);} return true;
+    }
+    if (path === '/api/agent/workspace/recharge' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      const credits=Math.floor(Number(body.credits));
+      if(!credits||credits<=0){sendJson(res,400,{ok:false,error:'positive-credits-required'});return true;}
+      try{ const ws=await loadWs(clean(body.workspaceId,100)); if(!ws||!isMember(ws,auth.user.id)){sendJson(res,403,{ok:false,error:'not-a-member'});return true;}
+        if(!auth.isOwner){ const usage=usageFromDoc(await appwrite.getDocument('aiUsage',auth.user.id)); const mode=ws.mode;
+          if((usage.creditsByMode[mode]||0)<credits){sendJson(res,402,{ok:false,error:'insufficient-credits'});return true;}
+          usage.creditsByMode[mode]-=credits; await saveUsage(auth.user.id,usage); }
+        rechargeShared(ws,auth.user.id,credits); await saveWs(ws);
+        sendJson(res,200,{ok:true,sharedCredits:ws.sharedCredits,note:'Ek ka recharge ab sab members par chalega.'}); }catch(err){sendAppwriteError(res,err);} return true;
+    }
+    if (path === '/api/agent/task' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      const body = await bodyOr400(req, res); if (!body) return true;
+      const task=clean(body.task,20000); if(!task){sendJson(res,400,{ok:false,error:'task-required'});return true;}
+      try{ const ws=await loadWs(clean(body.workspaceId,100)); if(!ws||!isMember(ws,auth.user.id)){sendJson(res,403,{ok:false,error:'not-a-member'});return true;}
+        const providers=configuredProviders(env); if(!providers.length){send503(res,'ai-provider-not-configured',AI_PROVIDERS.flatMap(p=>p.envNames),'AI kunji setup baki hai.');return true;}
+        const spend=spendShared(ws,auth.user.id,auth.isOwner); if(!spend.ok){sendJson(res,402,{ok:false,error:spend.error});return true;}
+        let answer=null,lastError=null;
+        for(const provider of providers){ try{ answer=await callProvider(provider,{env,fetchImpl,message:task,mode:ws.mode}); break; }catch(err){lastError=err;} }
+        if(!answer){ if(!spend.free) ws.sharedCredits+=1; await saveWs(ws); sendJson(res,502,{ok:false,error:'ai-provider-error',message:lastError?.message}); return true; }
+        ws.tasks.push({userId:auth.user.id,task,provider:answer.provider,result:answer.text,at:nowIso()});
+        ws.messages.push({userId:'trinetra-ai',kind:'text',text:answer.text,at:nowIso()}); await saveWs(ws);
+        sendJson(res,200,{ok:true,agentName:'TriNetra AI',text:answer.text,sharedCredits:ws.sharedCredits}); }catch(err){sendAppwriteError(res,err);} return true;
+    }
+
+    // ===== Super Agent: cloud computer, tool loop, files, code, browser =====
+    async function loadMemberWs(req,res,workspaceId){
+      const auth=await requireUser(req,res); if(!auth) return null;
+      const ws=await loadWs(clean(workspaceId,100));
+      if(!ws||(!isMember(ws,auth.user.id)&&!auth.isOwner)){sendJson(res,403,{ok:false,error:'not-a-member'});return null;}
+      ensureAgentState(ws); return {auth,ws};
+    }
+    if (path === '/api/agent/super/run' && req.method === 'POST') {
+      const body = await bodyOr400(req, res); if (!body) return true;
+      const task=clean(body.task,20000); if(!task){sendJson(res,400,{ok:false,error:'task-required'});return true;}
+      const ctx2=await loadMemberWs(req,res,body.workspaceId); if(!ctx2) return true;
+      const {auth,ws}=ctx2;
+      const providers=configuredProviders(env);
+      if(!providers.length){send503(res,'ai-provider-not-configured',AI_PROVIDERS.flatMap(p=>p.envNames),'AI kunji setup baki hai, koi nakli kaam nahi hua.');return true;}
+      const spend=spendShared(ws,auth.user.id,auth.isOwner);
+      if(!spend.ok){sendJson(res,402,{ok:false,error:spend.error});return true;}
+      try{
+        let connectorTokens={};
+        try{ const d=await appwrite.getDocument('userSettings',auth.user.id); connectorTokens=JSON.parse(d?.connectorsJson||'{}'); }catch{}
+        const result=await runSuperAgent({ws,task,userId:auth.user.id,env,fetchImpl,providers,connectorTokens});
+        if(!result.ok&&!spend.free) ws.sharedCredits+=1;
+        ws.tasks.push({userId:auth.user.id,task,ok:result.ok,steps:result.steps||[],at:nowIso()});
+        await saveWs(ws);
+        sendJson(res,result.ok?200:502,{...result,sharedCredits:ws.sharedCredits});
+      }catch(err){ if(!spend.free) ws.sharedCredits+=1; try{await saveWs(ws);}catch{} sendJson(res,502,{ok:false,error:'super-agent-error',message:err.message}); }
+      return true;
+    }
+    if (path === '/api/agent/files' && req.method === 'GET') {
+      const ctx2=await loadMemberWs(req,res,url.searchParams.get('workspaceId')); if(!ctx2) return true;
+      const name=url.searchParams.get('name');
+      sendJson(res,200,name?readAgentFile(ctx2.ws,name):{ok:true,files:listAgentFiles(ctx2.ws)}); return true;
+    }
+    if (path === '/api/agent/files' && (req.method === 'POST' || req.method === 'DELETE')) {
+      const body = await bodyOr400(req, res); if (!body) return true;
+      const ctx2=await loadMemberWs(req,res,body.workspaceId); if(!ctx2) return true;
+      const r=req.method==='POST'?writeAgentFile(ctx2.ws,body.name,body.content):deleteAgentFile(ctx2.ws,body.name);
+      try{ await saveWs(ctx2.ws); }catch(err){sendAppwriteError(res,err);return true;}
+      sendJson(res,r.ok?200:400,r); return true;
+    }
+    if (path === '/api/agent/code/run' && req.method === 'POST') {
+      const body = await bodyOr400(req, res); if (!body) return true;
+      const ctx2=await loadMemberWs(req,res,body.workspaceId); if(!ctx2) return true;
+      const r=await runCode({language:clean(body.language,20),code:body.code});
+      sendJson(res,r.ok?200:422,r); return true;
+    }
+    if (path === '/api/agent/browser' && req.method === 'POST') {
+      const body = await bodyOr400(req, res); if (!body) return true;
+      const ctx2=await loadMemberWs(req,res,body.workspaceId); if(!ctx2) return true;
+      try{
+        const r=body.query?await webSearch({query:clean(body.query,500),fetchImpl})
+          :await browseFetch({url:clean(body.url,2000),fetchImpl});
+        sendJson(res,r.ok?200:422,r);
+      }catch(err){sendJson(res,502,{ok:false,error:'browser-error',message:err.message});}
+      return true;
+    }
+    if (path === '/api/agent/memory' && req.method === 'POST') {
+      const body = await bodyOr400(req, res); if (!body) return true;
+      const ctx2=await loadMemberWs(req,res,body.workspaceId); if(!ctx2) return true;
+      const memory=rememberFact(ctx2.ws,body.fact);
+      try{ await saveWs(ctx2.ws); }catch(err){sendAppwriteError(res,err);return true;}
+      sendJson(res,200,{ok:true,memory}); return true;
+    }
+    // Wallet se bank: PayPal Payouts se asli transfer (owner chalata hai)
+    if (path === '/api/wallet/payout-execute' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return true;
+      if (!auth.isOwner) { sendJson(res, 403, { ok: false, error: 'owner-only' }); return true; }
+      const body = await bodyOr400(req, res); if (!body) return true;
+      if(!env.PAYPAL_CLIENT_ID||!env.PAYPAL_SECRET){send503(res,'paypal-not-configured',['PAYPAL_CLIENT_ID','PAYPAL_SECRET'],'PayPal setup baki hai, bank transfer nahi hua.');return true;}
+      const amount=round2(Number(body.amountInr)); const receiver=clean(body.receiverEmail,200);
+      if(!amount||amount<=0||!receiver){sendJson(res,400,{ok:false,error:'amountInr-and-receiverEmail-required'});return true;}
+      try{ const base=(env.PAYPAL_BASE_URL||'https://api-m.paypal.com').replace(/\/+$/,'');
+        const tok=await fetchImpl(base+'/v1/oauth2/token',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(env.PAYPAL_CLIENT_ID+':'+env.PAYPAL_SECRET).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials'});
+        const tokData=await tok.json(); if(!tok.ok||!tokData.access_token) throw new Error('PayPal auth failed ('+tok.status+')');
+        const res2=await fetchImpl(base+'/v1/payments/payouts',{method:'POST',headers:{Authorization:'Bearer '+tokData.access_token,'Content-Type':'application/json'},body:JSON.stringify({sender_batch_header:{sender_batch_id:randomUUID(),email_subject:'TriNetra wallet payout'},items:[{recipient_type:'EMAIL',amount:{value:String(amount),currency:'INR'},receiver}]})});
+        const data=await res2.json(); if(!res2.ok) throw new Error('PayPal payout failed ('+res2.status+')');
+        sendJson(res,200,{ok:true,payoutBatchId:data.batch_header?.payout_batch_id||null,status:data.batch_header?.batch_status||null}); }catch(err){sendJson(res,502,{ok:false,error:'payout-error',message:err.message});} return true;
     }
 
     // ================= Disaster alerts =================
