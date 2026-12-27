@@ -11,6 +11,7 @@
 // SDK or GraphQL API — TODO setup, clearly reported, not faked.
 
 import { missingEnv } from '../appwrite.js';
+import braintree from 'braintree';
 
 export const paypalEnvNames = ['PAYPAL_CLIENT_ID', 'PAYPAL_SECRET'];
 export const braintreeEnvNames = [
@@ -67,10 +68,27 @@ export function createBraintreePaypalAdapter({ env = process.env, fetchImpl = gl
         orderId: order.id,
         approveUrl: approve?.href ?? null,
         braintree: this.braintreeMissing().length
-          ? { configured: false, missing: this.braintreeMissing(), note: 'Braintree client-token SDK setup baki hai.' }
-          : { configured: true, note: 'Braintree client-token SDK se banega — TODO setup.' },
+          ? { configured: false, missing: this.braintreeMissing(), note: 'Braintree kunji baki hai.' }
+          : { configured: true, note: 'Braintree client-token SDK se banta hai.' },
         note: 'User PayPal par approve karega tabhi capture hoga. Yahan koi charge nahi hua hai.',
       };
+    },
+    async createClientToken() {
+      const missing = this.braintreeMissing();
+      if (env.BRAINTREE_TOKEN) {
+        return { ok: true, clientToken: env.BRAINTREE_TOKEN, kind: 'tokenization-key' };
+      }
+      if (missing.length) return { ok: false, missing };
+      const gateway = new braintree.BraintreeGateway({
+        environment: (env.BRAINTREE_ENVIRONMENT || 'sandbox') === 'production'
+          ? braintree.Environment.Production : braintree.Environment.Sandbox,
+        merchantId: env.BRAINTREE_MERCHANT_ID,
+        publicKey: env.BRAINTREE_PUBLIC_KEY,
+        privateKey: env.BRAINTREE_PRIVATE_KEY,
+      });
+      const res = await gateway.clientToken.generate({});
+      if (!res?.clientToken) throw new Error('Braintree client token nahi bana');
+      return { ok: true, clientToken: res.clientToken, kind: 'client-token' };
     },
     verifyWebhook() {
       // PayPal webhook verification needs PAYPAL_WEBHOOK_ID + the
