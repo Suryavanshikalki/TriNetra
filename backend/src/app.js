@@ -22,7 +22,7 @@
 // Passwords are passed straight to Appwrite and never stored here.
 // Owner identification uses emailVerification from Appwrite only.
 
-import { PLANS, findPlan } from './plans.js';
+import { PLANS, findPlan, AVATAR_FREE_PLAN_ID, AVATAR_PREMIUM_PLAN_ID, hasPaidForPlan } from './plans.js';
 import { entitlement, isOwner } from './owner.js';
 import {
   createAppwriteClient,
@@ -32,10 +32,26 @@ import {
   AppwriteApiError,
 } from './appwrite.js';
 import { connectionStatus } from './connections.js';
-import { checkUpload, isStoryActive, storyExpiresAt, escalateComplaint, ESCALATION_LEVELS, MEDIA_TYPES, REACTION_TYPES } from './social.js';
+import { checkUpload, isStoryActive, storyExpiresAt, escalateComplaint, ESCALATION_LEVELS, REACTION_TYPES, detectMediaType } from './social.js';
 import { publicDoc } from './appwrite.js';
 import { createPhase4Handler } from './phase4.js';
 import { publicSettings, validateSettingsUpdate } from './settings.js';
+import { avatarConfig, createAvatarSession } from './services.js';
+import { createSentry } from './sentry.js';
+import { createOwnerAlerts } from './owner-alerts.js';
+import { platformList } from './platforms.js';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, normalize } from 'node:path';
+
+const WEB_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web');
+const WEB_FILES = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/logo.svg': ['logo.svg', 'image/svg+xml'],
+};
 
 function sendJson(res, status, body) {
   const data = JSON.stringify(body);
@@ -72,7 +88,16 @@ function bearerToken(req) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function createHandler({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+export function createHandler({ env = process.env, fetchImpl: rawFetch = globalThis.fetch } = {}) {
+  const sentry = createSentry({ env, fetchImpl: rawFetch });
+  const ownerAlerts = createOwnerAlerts({ env, sentry });
+  // Har provider jawab se recharge/credit ki sthiti malik alert me
+  // jati hai (402/429 = khatm, rate-limit header = kitna bacha).
+  const fetchImpl = async (url, opts) => {
+    const res = await rawFetch(url, opts);
+    try { ownerAlerts.recordProviderResult(url, res); } catch { /* alert se kaam na ruke */ }
+    return res;
+  };
   const appwrite = createAppwriteClient({ env, fetchImpl });
 
   function sendAppwriteError(res, err) {
@@ -110,11 +135,56 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
     }
   }
 
-  return async function handler(req, res) {
+  async function handler(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
 
     if (req.method === 'OPTIONS') return sendJson(res, 204, {});
+
+    // Hacker hamla pehle block + flood rok; malik ko suchna jati hai.
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+      .split(',')[0].trim();
+    const guard = ownerAlerts.guardRequest({ ip: clientIp, url: req.url || '', method: req.method });
+    if (guard.blocked) {
+      return sendJson(res, guard.status, { ok: false, error: guard.reason });
+    }
+
+    // ---- Malik alert: sirf verified malik, aam user ko nahi ----
+    if (path.startsWith('/api/owner/alerts') && req.method === 'GET') {
+      const auth = await requireUser(req, res); if (!auth) return;
+      if (!auth.isOwner) return sendJson(res, 403, { ok: false, error: 'owner-only' });
+      const health = ownerAlerts.healthReport({
+        sentryConfigured: sentry.enabled,
+        appwriteConfigured: appwrite.isAuthConfigured(),
+      });
+      return sendJson(res, 200, {
+        ok: true, unread: ownerAlerts.unreadCount(),
+        alerts: ownerAlerts.list(), health,
+      });
+    }
+    if (path === '/api/owner/alerts/quota' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return;
+      if (!auth.isOwner) return sendJson(res, 403, { ok: false, error: 'owner-only' });
+      const body = await bodyOr400(req, res); if (!body) return;
+      const entry = ownerAlerts.recordQuota(body.key, body);
+      if (!entry) return sendJson(res, 400, { ok: false, error: 'unknown-quota-key' });
+      return sendJson(res, 200, { ok: true, quota: entry });
+    }
+    if (path === '/api/owner/alerts/ack' && req.method === 'POST') {
+      const auth = await requireUser(req, res); if (!auth) return;
+      if (!auth.isOwner) return sendJson(res, 403, { ok: false, error: 'owner-only' });
+      const body = await bodyOr400(req, res); if (!body) return;
+      const alert = ownerAlerts.acknowledge(body.id);
+      if (!alert) return sendJson(res, 404, { ok: false, error: 'alert-not-found' });
+      return sendJson(res, 200, { ok: true, unread: ownerAlerts.unreadCount() });
+    }
+    // Button/option kharab ho to app yahan suchna bhejta hai; jawab
+    // me alert ka byora nahi jata, sirf malik dekhega.
+    if (path === '/api/client-error' && req.method === 'POST') {
+      const body = await bodyOr400(req, res); if (!body) return;
+      ownerAlerts.recordClientError(body);
+      return sendJson(res, 202, { ok: true, reported: true });
+    }
 
     if (req.method === 'GET' && path === '/api/health') {
       return sendJson(res, 200, {
@@ -131,9 +201,18 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
           authConfigured: appwrite.isAuthConfigured(),
           profileConfigured: appwrite.isProfileConfigured(),
         },
+        sentry: { configured: sentry.enabled },
         domains: ['trinetra-8b846.web.app', 'trinetra-8b846.firebaseapp.com'],
         time: new Date().toISOString(),
       });
+    }
+
+    if (req.method === 'GET' && path === '/api/config/public') {
+      return sendJson(res, 200, { ok: true, sentryDsn: sentry.enabled ? env.SENTRY_DSN : null });
+    }
+
+    if (req.method === 'GET' && path === '/api/platforms') {
+      return sendJson(res, 200, { ok: true, ...platformList(env, req.headers['user-agent'] || '') });
     }
 
     if (req.method === 'GET' && path === '/api/plans') {
@@ -202,6 +281,9 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
           isOwner: isOwner(user),
         });
       } catch (err) {
+        if (err instanceof AppwriteApiError && err.status === 401) {
+          ownerAlerts.recordAuthFailure(clientIp);
+        }
         return sendAppwriteError(res, err);
       }
     }
@@ -305,7 +387,7 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
       const auth = await requireUser(req, res); if (!auth) return;
       const body = await bodyOr400(req, res); if (!body) return;
       const result = checkUpload({
-        mediaType: body.mediaType, sizeBytes: body.sizeBytes, user: auth.user,
+        mediaType: detectMediaType(body), sizeBytes: body.sizeBytes, user: auth.user,
         hasUnlimitedMedia: body.hasUnlimitedMedia === true,
         advancedEdit: body.advancedEdit === true,
         hasAdvancedEdit: body.hasAdvancedEdit === true,
@@ -323,7 +405,7 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
         return sendJson(res, 400, { ok: false, error: 'fileName-and-contentBase64-required' });
       }
       const check = checkUpload({
-        mediaType: body.mediaType, sizeBytes: bytes.length, user: auth.user,
+        mediaType: detectMediaType(body), sizeBytes: bytes.length, user: auth.user,
         hasUnlimitedMedia: body.hasUnlimitedMedia === true,
         advancedEdit: body.advancedEdit === true,
         hasAdvancedEdit: body.hasAdvancedEdit === true,
@@ -346,7 +428,7 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
     if (path === '/api/posts' && req.method === 'POST') {
       const auth = await requireUser(req, res); if (!auth) return;
       const body = await bodyOr400(req, res); if (!body) return;
-      const mediaType = MEDIA_TYPES.includes(body.mediaType) ? body.mediaType : 'text';
+      const mediaType = body.mediaUrl ? detectMediaType({ ...body, url: body.mediaUrl }) : 'text';
       const text = clean(body.text, 10000);
       const mediaUrl = clean(body.mediaUrl);
       if (!text && !mediaUrl) return sendJson(res, 400, { ok: false, error: 'text-or-media-required' });
@@ -427,7 +509,7 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
           if (!text && !mediaUrl) return sendJson(res, 400, { ok: false, error: 'text-or-media-required' });
           const doc = await appwrite.createDocument('comments', {
             postId: seg[2], authorId: auth.user.id, authorName: auth.user.name,
-            text, mediaUrl, mediaType: MEDIA_TYPES.includes(body.mediaType) ? body.mediaType : 'text',
+            text, mediaUrl, mediaType: mediaUrl ? detectMediaType({ ...body, url: mediaUrl }) : 'text',
             createdAt: nowIso(),
           });
           return sendJson(res, 201, { ok: true, comment: publicDoc(doc) });
@@ -467,7 +549,7 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
       try {
         const doc = await appwrite.createDocument('stories', {
           authorId: auth.user.id, authorName: auth.user.name, mediaUrl,
-          mediaType: MEDIA_TYPES.includes(body.mediaType) ? body.mediaType : 'image',
+          mediaType: detectMediaType({ ...body, url: mediaUrl }),
           caption: clean(body.caption, 500), createdAt, expiresAt: storyExpiresAt(createdAt),
         });
         return sendJson(res, 201, { ok: true, story: publicDoc(doc) });
@@ -649,6 +731,55 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
       } catch (err) { return sendAppwriteError(res, err); }
     }
 
+    // ================= 3D avatar: three.ws (Avaturn API paid) =================
+    if (req.method === 'GET' && path === '/api/avatar/config') {
+      const config = avatarConfig(env);
+      return sendJson(res, 200, { ok: true, avatar: { ...config, baseUrl: undefined } });
+    }
+    if (req.method === 'POST' && path === '/api/avatar/session') {
+      const auth = await requireUser(req, res); if (!auth) return;
+      const body = await bodyOr400(req, res); if (!body) return;
+      // Pura avatar paid nahi hai: free basic sabke liye muft, sirf
+      // premium par payment check. Verified owner ke liye dono free.
+      const tier = body.tier ?? 'free';
+      if (!['free', 'premium'].includes(tier)) {
+        return sendJson(res, 400, {
+          ok: false, error: 'invalid-avatar-tier',
+          message: 'Avatar tier sirf free ya premium ho sakta hai.',
+        });
+      }
+      const avatarPlan = findPlan(tier === 'premium' ? AVATAR_PREMIUM_PLAN_ID : AVATAR_FREE_PLAN_ID);
+      if (tier === 'premium' && !auth.isOwner) {
+        let payments;
+        try {
+          payments = (await appwrite.listDocuments('payments')).map(publicDoc);
+        } catch (err) { return sendAppwriteError(res, err); }
+        if (!hasPaidForPlan(payments, auth.user.id, avatarPlan)) {
+          return sendJson(res, 402, {
+            ok: false, error: 'payment-required', tier,
+            planId: avatarPlan.id, priceInr: avatarPlan.priceInr,
+            message: 'Premium 3D avatar ke liye pehle 199 rupaye ka premium avatar plan kharido. Muft basic avatar bina payment ke milega. Koi fake session nahi banaya gaya.',
+          });
+        }
+      }
+      try {
+        const result = await createAvatarSession({ env, fetchImpl, userId: auth.user.id, tier, prompt: body.prompt, imageUrl: body.imageUrl });
+        if (!result.ok) {
+          return sendJson(res, 503, {
+            ok: false, error: 'avatar-not-configured', missing: result.missing, tier,
+            message: 'Avatar setup baki hai — server env me ye naam bharne honge. Koi fake avatar nahi banaya gaya.',
+          });
+        }
+        return sendJson(res, 200, {
+          ...result, tier, planId: avatarPlan.id,
+          priceInr: auth.isOwner || tier === 'free' ? 0 : avatarPlan.priceInr,
+          ownerFree: auth.isOwner,
+        });
+      } catch (err) {
+        return sendJson(res, 502, { ok: false, error: 'avatar-error', message: err.message });
+      }
+    }
+
     // ================= Phase 4: messenger/calls/wallet/payments/ads/AI =================
     const handlePhase4 = createPhase4Handler({
       env, fetchImpl, appwrite, requireUser, sendJson, bodyOr400,
@@ -656,7 +787,27 @@ export function createHandler({ env = process.env, fetchImpl = globalThis.fetch 
     });
     if (await handlePhase4(req, res, url, path, seg)) return;
 
+    // Web panna backend se hi khule, taki web aur API ek jagah chale.
+    if (req.method === 'GET' && WEB_FILES[path]) {
+      const [file, type] = WEB_FILES[path];
+      try {
+        const data = await readFile(join(WEB_DIR, normalize(file)));
+        res.writeHead(200, { 'content-type': type, 'content-length': data.length });
+        return res.end(data);
+      } catch { /* file na mile to saaf 404 */ }
+    }
+
     return sendJson(res, 404, { ok: false, error: 'not-found', path });
+  }
+
+  return async function wrappedHandler(req, res) {
+    try {
+      await handler(req, res);
+    } catch (err) {
+      ownerAlerts.recordProblem('Server me dikkat aayi', `${req.method} ${req.url || ''}: ${err.message}`, 'high');
+      sentry.captureException(err, { tags: { path: req.url || '' } }).catch(() => {});
+      if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'internal-error' });
+    }
   };
 }
 

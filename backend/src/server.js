@@ -1,5 +1,10 @@
 import { createServer } from 'node:http';
 import { handler } from './app.js';
+import { createSentry } from './sentry.js';
+
+const sentry = createSentry({});
+process.on('uncaughtException', (err) => { sentry.captureException(err).catch(() => {}); console.error(err); });
+process.on('unhandledRejection', (err) => { sentry.captureException(err).catch(() => {}); console.error(err); });
 
 const port = Number(process.env.PORT || 8080);
 createServer(handler).listen(port, () => {
