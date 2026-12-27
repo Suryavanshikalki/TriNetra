@@ -1,1 +1,18 @@
-{"description":"TriNetra Phase 1 foundation API - Node built-ins only, no external dependencies","engines":{"node":">=20"},"name":"trinetra-backend","private":true,"scripts":{"start":"node src/server.js","test":"node --test"},"type":"module","version":"0.1.0"}
+{
+  "description": "TriNetra backend API - Agora token, Braintree SDK",
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "trinetra-backend",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "type": "module",
+  "version": "0.1.0",
+  "dependencies": {
+    "agora-token": "^2.0.7",
+    "braintree": "^3.41.1"
+  }
+}
