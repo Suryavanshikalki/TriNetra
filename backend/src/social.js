@@ -11,8 +11,39 @@
 import { isOwner } from './owner.js';
 
 export const MB = 1024 * 1024;
-export const FREE_LIMITS = { image: 3 * MB, pdf: 3 * MB, audio: 3 * MB, other: 3 * MB, video: 50 * MB };
-export const MEDIA_TYPES = ['text', 'image', 'video', 'audio', 'pdf', 'other'];
+export const FREE_LIMITS = { image: 3 * MB, pdf: 3 * MB, audio: 3 * MB, doc: 3 * MB, other: 3 * MB, video: 50 * MB };
+export const MEDIA_TYPES = ['text', 'image', 'video', 'audio', 'pdf', 'doc', 'other'];
+
+const EXT_TYPES = {
+  image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'avif', 'heic', 'heif'],
+  video: ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v', '3gp', 'mpeg', 'mpg'],
+  audio: ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus', 'amr'],
+  pdf: ['pdf'],
+  doc: ['doc', 'docx', 'txt', 'md', 'rtf', 'odt', 'xls', 'xlsx', 'csv', 'ppt', 'pptx', 'json'],
+};
+
+// Media type pehchan: pehle declared type (agar valid aur 'other' nahi),
+// phir MIME type, phir file naam/URL ka extension. Kuch na mile to 'other'.
+// Ye sirf pehchan hai — file asal me wahi hai ya nahi, ye storage par
+// upload ke samay ki jaanch se pakka hoga.
+export function detectMediaType({ mediaType, url, fileName, mimeType } = {}) {
+  const declared = String(mediaType ?? '').trim().toLowerCase();
+  if (MEDIA_TYPES.includes(declared) && declared !== 'other') return declared;
+  const mime = String(mimeType ?? '').trim().toLowerCase().split(';')[0];
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('audio/')) return 'audio';
+  if (mime === 'application/pdf') return 'pdf';
+  if (mime.startsWith('text/') || mime.includes('document') || mime.includes('spreadsheet')
+      || mime.includes('presentation') || mime === 'application/json'
+      || mime === 'application/msword') return 'doc';
+  const name = String(fileName || url || '').split(/[?#]/)[0];
+  const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+  for (const [type, exts] of Object.entries(EXT_TYPES)) {
+    if (exts.includes(ext)) return type;
+  }
+  return declared === 'other' ? 'other' : 'other';
+}
 export const REACTION_TYPES = ['like', 'love', 'haha', 'wow', 'sad', 'angry'];
 
 export function checkUpload({ mediaType, sizeBytes, user, hasUnlimitedMedia = false, advancedEdit = false, hasAdvancedEdit = false } = {}) {

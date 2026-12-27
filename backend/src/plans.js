@@ -29,8 +29,28 @@ export const PLANS = [
   { id: 'ai-os-creation', name: 'OS Creation Tier', priceInr: 79999, period: 'month', category: 'ai', credits: 5000,
     note: '5000 premium credits one-time, not daily.' },
   { id: 'auto-escalation', name: 'Auto-Escalation (complaint system)', priceInr: 39999, period: 'month', category: 'justice' },
+  { id: 'avatar-free-basic', name: 'Muft Basic 3D Avatar (three.ws)', priceInr: 0, period: 'free', category: 'avatar',
+    note: 'Muft style sabke liye, malik bhi free. Basic kapde/baal style.' },
+  { id: 'avatar-creation', name: 'Premium 3D Avatar (three.ws)', priceInr: 199, period: 'one-time', category: 'avatar',
+    note: 'Realistic selfie, zyada kapde/baal aur GLB export. Avatar ka kharcha user ke payment se niklega, malik par bojh nahi. Malik ke liye bilkul free.' },
 ];
 
 export function findPlan(id) {
   return PLANS.find((p) => p.id === id) ?? null;
+}
+
+export const AVATAR_FREE_PLAN_ID = 'avatar-free-basic';
+export const AVATAR_PREMIUM_PLAN_ID = 'avatar-creation';
+// Purana naam compatibility ke liye premium plan ko hi dikhata hai.
+export const AVATAR_PLAN_ID = AVATAR_PREMIUM_PLAN_ID;
+
+// Payment record se janch: sirf 'paid' status wala record, sahi user,
+// sahi plan aur poori keemat. Client ke kehne par paid nahi mana jata.
+export function hasPaidForPlan(payments, userId, plan) {
+  if (!Array.isArray(payments) || !userId || !plan) return false;
+  return payments.some((p) => p
+    && p.userId === userId
+    && p.planId === plan.id
+    && ['paid', 'success', 'completed'].includes(String(p.status || '').toLowerCase())
+    && Number(p.amountInr) >= plan.priceInr);
 }

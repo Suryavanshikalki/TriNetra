@@ -2,31 +2,33 @@
 // disaster alerts. Honest rules everywhere: config missing = clear 503
 // with missing NAMES, no fake token / fake translation / fake alert.
 
-import { createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import agoraToken from 'agora-token';
+const { RtcTokenBuilder, RtcRole } = agoraToken;
 import { missingEnv } from './appwrite.js';
 
-// ---- Calls (ZEGOCLOUD + Render realtime) ------------------------------
-// ZEGOCLOUD_APP_SIGN is server-only. NOTE: the token below is an
-// HMAC-signed structure for our own realtime layer; Zego's official
-// token04 format must be generated with Zego's server SDK — TODO setup
-// before real calls. We do not claim this token opens a Zego room.
-export const ZEGO_ENV = ['ZEGOCLOUD_APP_ID', 'ZEGOCLOUD_APP_SIGN'];
+// ---- Calls (Agora + Render realtime) ------------------------------
+// Asli Agora token04 (007) official agora-token SDK se banta hai.
+// AGORA_APP_CERTIFICATE server-only hai, client ko kabhi nahi jata.
+export const AGORA_ENV = ['AGORA_APP_ID', 'AGORA_APP_CERTIFICATE'];
 
-export function createCallToken({ env, userId, roomId, ttlSeconds = 3600, now = Date.now() }) {
-  const missing = missingEnv(env, ZEGO_ENV);
+export function createCallToken({ env, userId, roomId, ttlSeconds = 3600 }) {
+  const appId = env.AGORA_APP_ID;
+  const appCertificate = env.AGORA_APP_CERTIFICATE;
+  const missing = [];
+  if (!appId) missing.push('AGORA_APP_ID');
+  if (!appCertificate) missing.push('AGORA_APP_CERTIFICATE');
   if (missing.length) return { ok: false, missing };
-  const expiresAt = Math.floor(now / 1000) + ttlSeconds;
-  const payload = `${env.ZEGOCLOUD_APP_ID}.${userId}.${roomId}.${expiresAt}`;
-  const signature = createHmac('sha256', env.ZEGOCLOUD_APP_SIGN).update(payload).digest('hex');
+  // Agora uid number hota hai: userId se sthir number banao.
+  const uid = createHash('sha256').update(String(userId)).digest().readUInt32BE(0) % 2147483647 || 1;
+  const token = RtcTokenBuilder.buildTokenWithUid(
+    appId, appCertificate, String(roomId), uid, RtcRole.PUBLISHER, ttlSeconds, ttlSeconds,
+  );
   return {
-    ok: true,
-    appId: env.ZEGOCLOUD_APP_ID,
-    roomId,
-    userId,
-    expiresAt,
-    token: `${Buffer.from(payload).toString('base64url')}.${signature}`,
-    realtimeUrl: env.RENDER_REALTIME_URL || null,
-    note: 'Zego token04 SDK setup baki hai — ye token hamari realtime parat ke liye hai, Zego room khulne ka daava nahi hai.',
+    ok: true, provider: 'agora', appId, roomId, userId, uid,
+    expiresAt: Math.floor(Date.now() / 1000) + ttlSeconds,
+    token, realtimeUrl: env.RENDER_REALTIME_URL || null,
+    note: 'Asli Agora token hai. Call tabhi chalegi jab app Agora SDK se isi room me judega.',
   };
 }
 
@@ -56,33 +58,8 @@ export function adsConfig(env = process.env) {
   return config;
 }
 
-// ---- Translation (Google Cloud Translation) ---------------------------
-export const TRANSLATE_ENV = ['GOOGLE_CLOUD_TRANSLATION'];
-
-export async function translateText({ env, fetchImpl, text, targetLanguage, sourceLanguage }) {
-  const apiKey = env.GOOGLE_CLOUD_TRANSLATION_API_KEY || env.GOOGLE_CLOUD_TRANSLATION;
-  if (!apiKey) return { ok: false, missing: TRANSLATE_ENV };
-  const res = await fetchImpl('https://translation.googleapis.com/language/translate/v2', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({
-      q: text,
-      target: targetLanguage,
-      ...(sourceLanguage ? { source: sourceLanguage } : {}),
-      format: 'text',
-    }),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(`Google Translation failed (${res.status})`);
-  const t = data?.data?.translations?.[0];
-  if (!t?.translatedText) throw new Error('Google Translation returned empty result');
-  return {
-    ok: true,
-    translatedText: t.translatedText,
-    detectedSourceLanguage: t.detectedSourceLanguage ?? sourceLanguage ?? null,
-    targetLanguage,
-  };
-}
+// Anuvaad translate.js me hai (Google Cloud nahi, maujuda AI kunji).
+export { translateText, TRANSLATE_ENV } from './translate.js';
 
 // ---- Disaster alerts ---------------------------------------------------
 // Alerts come only from the alerts collection (owner/official source
@@ -117,4 +94,71 @@ export function filterAlerts(alerts = [], { lat, lng, radiusKm = 100, now = new 
     .filter((a) => a.distanceKm === null || a.distanceKm <= radiusKm)
     .sort((x, y) => (x.distanceKm ?? 1e9) - (y.distanceKm ?? 1e9))
     .map(({ _startsAt, _endsAt, ...rest }) => rest);
+}
+
+// ---- 3D avatar (three.ws, Avaturn ka muft vikalp) -----------------
+// Avaturn API token sirf paid plan me milta hai, isliye user ki
+// manjuri se three.ws laga hai. Uski kunji AVATURN_API_KEY naam se
+// hi rakhi hai (kul 112 naam nahi badhenge). three.ws ka muft lane:
+// POST https://three.ws/api/mcp-studio, tool forge_avatar, Bearer
+// kunji. Muft avatar sabke liye, premium 199, malik ke liye dono
+// muft (payment janch app.js me hoti hai). Kunji server-only hai.
+// Sach: three.ws selfie-editor jaisa Avaturn nahi hai; ye text ya
+// photo se rigged GLB avatar banata hai. Same-to-same daava nahi.
+export const AVATURN_ENV = ['AVATURN_API_KEY'];
+
+export function avatarConfig(env = process.env) {
+  const missing = AVATURN_ENV.filter((n) => !env[n] || !String(env[n]).trim());
+  return {
+    provider: 'three.ws',
+    replaces: 'avaturn (API token paid) / ready-player-me (band)',
+    configured: missing.length === 0,
+    missing,
+    baseUrl: 'https://three.ws',
+    tiers: [
+      { id: 'free', planId: 'avatar-free-basic', name: 'Muft avatar', priceInr: 0,
+        features: ['text/photo se rigged 3D avatar', 'GLB file'] },
+      { id: 'premium', planId: 'avatar-creation', name: 'Premium avatar', priceInr: 199,
+        features: ['realistic photo avatar', 'rigged GLB export'] },
+    ],
+    planId: 'avatar-creation',
+    priceInr: 199,
+    ownerFree: true,
+    note: 'Muft avatar sabke liye hai, sirf premium 199 ka hai, malik ke liye dono muft. Bina kunji ke avatar nahi banega.',
+  };
+}
+
+export async function createAvatarSession({ env, fetchImpl, userId, tier = 'free', prompt, imageUrl }) {
+  const config = avatarConfig(env);
+  if (!config.configured) return { ok: false, missing: config.missing };
+  const args = {};
+  if (imageUrl) args.image_url = imageUrl;
+  else args.prompt = prompt || 'a friendly full-body humanoid person in a neutral standing pose, casual clothes';
+  const res = await fetchImpl('https://three.ws/api/mcp-studio', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${env.AVATURN_API_KEY}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'forge_avatar', arguments: args },
+    }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.error) {
+    throw new Error(`three.ws avatar failed (${res.status}) ${data?.error?.message || ''}`.trim());
+  }
+  const out = data?.result?.structuredContent || data?.result || {};
+  const glbUrl = out.glbUrl || out.riggedGlbUrl || out.model_url || null;
+  const viewerUrl = out.viewerUrl || out.poseStudioUrl || null;
+  if (!glbUrl && !viewerUrl) throw new Error('three.ws returned no avatar url');
+  return {
+    ok: true, provider: 'three.ws', userId, tier,
+    glbUrl, sessionUrl: viewerUrl || glbUrl, viewerUrl,
+    rigged: out.rigged ?? Boolean(glbUrl),
+    features: tier === 'premium'
+      ? ['realistic photo avatar', 'rigged GLB export']
+      : ['text/photo se rigged 3D avatar', 'GLB file'],
+  };
 }
