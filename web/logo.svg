@@ -1,80 +1,103 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TriNetra logo — sunehra Shiv Trinetra, khuli teesri aankh">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TriNetra logo">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2a1608"/>
-      <stop offset="0.55" stop-color="#140b06"/>
-      <stop offset="1" stop-color="#000000"/>
-    </linearGradient>
+    <radialGradient id="bg" cx="0.5" cy="0.42" r="0.85">
+      <stop offset="0" stop-color="#2b2418"/>
+      <stop offset="0.45" stop-color="#16130f"/>
+      <stop offset="1" stop-color="#050505"/>
+    </radialGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fff3b0"/>
-      <stop offset="0.28" stop-color="#f6c453"/>
-      <stop offset="0.55" stop-color="#d9940d"/>
-      <stop offset="0.78" stop-color="#ffe08a"/>
-      <stop offset="1" stop-color="#b96a00"/>
+      <stop offset="0" stop-color="#fff6c9"/>
+      <stop offset="0.25" stop-color="#f7d774"/>
+      <stop offset="0.52" stop-color="#c9920e"/>
+      <stop offset="0.76" stop-color="#ffe9a3"/>
+      <stop offset="1" stop-color="#9a6206"/>
     </linearGradient>
-    <radialGradient id="face" cx="0.5" cy="0.34" r="0.78">
-      <stop offset="0" stop-color="#ffe9a8"/>
-      <stop offset="0.55" stop-color="#e9a83a"/>
-      <stop offset="1" stop-color="#a85d08"/>
+    <radialGradient id="fireIris" cx="0.5" cy="0.42" r="0.65">
+      <stop offset="0" stop-color="#fffbe6"/>
+      <stop offset="0.28" stop-color="#ffd60a"/>
+      <stop offset="0.58" stop-color="#ff8500"/>
+      <stop offset="0.85" stop-color="#dc2f02"/>
+      <stop offset="1" stop-color="#6a040f"/>
     </radialGradient>
-    <radialGradient id="iris" cx="0.42" cy="0.38" r="0.72">
-      <stop offset="0" stop-color="#fff7cc"/>
-      <stop offset="0.38" stop-color="#ffb703"/>
-      <stop offset="0.72" stop-color="#f97316"/>
-      <stop offset="1" stop-color="#9a3412"/>
+    <radialGradient id="goldIris" cx="0.42" cy="0.38" r="0.7">
+      <stop offset="0" stop-color="#fff3b0"/>
+      <stop offset="0.45" stop-color="#e9a83a"/>
+      <stop offset="1" stop-color="#7c4303"/>
     </radialGradient>
+    <radialGradient id="fireGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffea00" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#ff8500" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ff4800" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flame" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#dc2f02"/>
+      <stop offset="0.45" stop-color="#ff8500"/>
+      <stop offset="0.78" stop-color="#ffd60a"/>
+      <stop offset="1" stop-color="#fffbe6"/>
+    </linearGradient>
+
   </defs>
 
-  <!-- Professional app-icon background: warm black, no blue -->
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="18" y="18" width="476" height="476" rx="98" fill="none" stroke="url(#gold)" stroke-width="5" opacity="0.9"/>
-  <circle cx="256" cy="256" r="205" fill="none" stroke="url(#gold)" stroke-width="3" opacity="0.38"/>
+  <!-- Dark background like the reference image -->
+  <rect width="512" height="512" rx="104" fill="url(#bg)"/>
 
-  <!-- Jata / top knot -->
-  <circle cx="256" cy="76" r="38" fill="url(#gold)"/>
-  <path d="M226 62 Q256 38 286 62 M220 82 Q256 58 292 82" fill="none" stroke="#7c4303" stroke-width="6" stroke-linecap="round" opacity="0.65"/>
-  <!-- Crescent moon -->
-  <path d="M330 48 A34 34 0 1 0 330 116 A27 27 0 1 1 330 48 Z" fill="url(#gold)"/>
-
-  <!-- Golden face -->
-  <path d="M256 96 C348 96 398 168 398 266 C398 374 338 452 256 452 C174 452 114 374 114 266 C114 168 164 96 256 96 Z" fill="url(#face)"/>
-  <!-- Hair sides -->
-  <path d="M114 266 C106 154 170 88 256 88 C342 88 406 154 398 266 C388 178 344 132 256 132 C168 132 124 178 114 266 Z" fill="#3a210c"/>
-  <path d="M132 244 C150 166 196 126 256 126 C316 126 362 166 380 244" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
-
-  <!-- Tripundra -->
-  <g fill="none" stroke="#fff8dc" stroke-width="10" stroke-linecap="round" opacity="0.96">
-    <path d="M164 174 Q256 152 348 174"/>
-    <path d="M158 206 Q256 184 354 206"/>
-    <path d="M164 238 Q256 216 348 238"/>
+  <!-- Fire light spreading from the upper eye -->
+  <circle cx="256" cy="158" r="150" fill="url(#fireGlow)"/>
+  <g stroke="url(#flame)" stroke-linecap="round" opacity="0.9">
+    <path d="M256 18 L256 52" stroke-width="7"/>
+    <path d="M178 42 L202 72" stroke-width="6"/>
+    <path d="M334 42 L310 72" stroke-width="6"/>
+    <path d="M128 104 L166 122" stroke-width="5"/>
+    <path d="M384 104 L346 122" stroke-width="5"/>
   </g>
 
-  <!-- OPEN third eye, vertical in the forehead -->
-  <path d="M256 126 C298 174 298 230 256 278 C214 230 214 174 256 126 Z" fill="#fffdf2" stroke="#6b3403" stroke-width="7" stroke-linejoin="round"/>
-  <circle cx="256" cy="202" r="34" fill="url(#iris)"/>
-  <circle cx="256" cy="202" r="16" fill="#160b03"/>
-  <circle cx="244" cy="190" r="7" fill="#ffffff"/>
-  <!-- small flame spark above pupil, eye remains clearly open -->
-  <path d="M256 150 C266 164 266 176 256 186 C246 176 246 164 256 150 Z" fill="#ff7a00" opacity="0.9"/>
-
-  <!-- Brows -->
-  <g fill="none" stroke="#3a210c" stroke-width="14" stroke-linecap="round">
-    <path d="M128 300 Q182 274 234 298"/>
-    <path d="M278 298 Q330 274 384 300"/>
+  <!-- Three golden petals, three eyes, interwoven as a triquetra -->
+  <g>
+    <g transform="rotate(120 256 262)">
+      <path d="M256 38 C338 132 338 248 256 344 C174 248 174 132 256 38 Z" fill="#0d0b08" fill-opacity="0.88" stroke="url(#gold)" stroke-width="15" stroke-linejoin="round"/>
+      <path d="M256 66 C318 144 318 238 256 316 C194 238 194 144 256 66 Z" fill="none" stroke="#ffe9a3" stroke-width="3" stroke-linejoin="round" opacity="0.55"/>
+    </g>
+    <g transform="rotate(240 256 262)">
+      <path d="M256 38 C338 132 338 248 256 344 C174 248 174 132 256 38 Z" fill="#0d0b08" fill-opacity="0.88" stroke="url(#gold)" stroke-width="15" stroke-linejoin="round"/>
+      <path d="M256 66 C318 144 318 238 256 316 C194 238 194 144 256 66 Z" fill="none" stroke="#ffe9a3" stroke-width="3" stroke-linejoin="round" opacity="0.55"/>
+    </g>
+    <g>
+      <path d="M256 38 C338 132 338 248 256 344 C174 248 174 132 256 38 Z" fill="#0d0b08" fill-opacity="0.88" stroke="url(#gold)" stroke-width="15" stroke-linejoin="round"/>
+      <path d="M256 66 C318 144 318 238 256 316 C194 238 194 144 256 66 Z" fill="none" stroke="#ffe9a3" stroke-width="3" stroke-linejoin="round" opacity="0.55"/>
+    </g>
   </g>
 
-  <!-- Two open eyes -->
-  <path d="M132 330 Q182 294 232 330 Q182 364 132 330 Z" fill="#fffdf2" stroke="#6b3403" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M280 330 Q330 294 380 330 Q330 364 280 330 Z" fill="#fffdf2" stroke="#6b3403" stroke-width="5" stroke-linejoin="round"/>
-  <circle cx="182" cy="330" r="20" fill="#7c4303"/>
-  <circle cx="330" cy="330" r="20" fill="#7c4303"/>
-  <circle cx="182" cy="330" r="10" fill="#160b03"/>
-  <circle cx="330" cy="330" r="10" fill="#160b03"/>
-  <circle cx="175" cy="322" r="4.5" fill="#ffffff"/>
-  <circle cx="323" cy="322" r="4.5" fill="#ffffff"/>
+  <!-- Lower two eyes -->
+  <g transform="rotate(120 256 262)">
+      <circle cx="256" cy="178" r="43" fill="url(#goldIris)" stroke="#5c3403" stroke-width="4"/>
+      <circle cx="256" cy="178" r="19" fill="#120a02"/>
+      <circle cx="241" cy="162" r="7" fill="#ffffff"/>
+    </g>
+  <g transform="rotate(240 256 262)">
+      <circle cx="256" cy="178" r="43" fill="url(#goldIris)" stroke="#5c3403" stroke-width="4"/>
+      <circle cx="256" cy="178" r="19" fill="#120a02"/>
+      <circle cx="241" cy="162" r="7" fill="#ffffff"/>
+    </g>
 
-  <!-- Nose and calm lips -->
-  <path d="M256 338 L243 386 Q256 397 271 386" fill="none" stroke="#8a4b0f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M204 420 Q256 444 308 420 Q256 433 204 420 Z" fill="#8f3b1d"/>
-  <path d="M204 420 Q256 442 308 420" fill="none" stroke="#64260f" stroke-width="6" stroke-linecap="round"/>
+  <!-- Upper third eye: fiery iris -->
+  <g>
+    <circle cx="256" cy="178" r="52" fill="url(#fireGlow)"/>
+    <circle cx="256" cy="178" r="44" fill="url(#fireIris)" stroke="#7f1d1d" stroke-width="4"/>
+    <circle cx="256" cy="178" r="19" fill="#1a0500"/>
+    <circle cx="241" cy="162" r="7" fill="#ffffff"/>
+  </g>
+
+  <!-- Flame rising from the upper eye -->
+  <g>
+    <path d="M256 58 C282 94 286 122 256 152 C226 122 230 94 256 58 Z" fill="url(#flame)" opacity="0.96"/>
+    <path d="M256 88 C270 108 270 126 256 142 C242 126 242 108 256 88 Z" fill="#fff3b0"/>
+    <path d="M218 92 C202 112 200 130 214 146 C224 126 226 108 218 92 Z" fill="#ff8500" opacity="0.85"/>
+    <path d="M294 92 C310 112 312 130 298 146 C288 126 286 108 294 92 Z" fill="#ff8500" opacity="0.85"/>
+  </g>
+
+  <!-- Spark on the upper-left golden edge, like the reference -->
+  <g fill="#fff6c9">
+    <path d="M196 104 L203 128 L227 135 L203 142 L196 166 L189 142 L165 135 L189 128 Z"/>
+    <circle cx="196" cy="135" r="5" fill="#ffffff"/>
+  </g>
 </svg>
