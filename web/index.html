@@ -70,6 +70,11 @@
       <button type="submit">प्रोफ़ाइल सहेजो</button>
     </form>
     <p id="profile-result" role="status"></p>
+    <h3>3D अवतार (three.ws)</h3>
+    <p class="note">पूरा 3D अवतार paid नहीं है। Muft avatar में basic style सबके लिए मुफ़्त है। Premium avatar ₹199 एक बार है — realistic selfie, ज़्यादा कपड़े/बाल और GLB export; उसका खर्चा उपयोगकर्ता के भुगतान से निकलेगा। मालिक के लिए दोनों बिल्कुल मुफ़्त।</p>
+    <button type="button" id="avatar-free-button">Muft avatar</button>
+    <button type="button" id="avatar-premium-button">Premium avatar ₹199 (मालिक मुफ़्त)</button>
+    <p id="avatar-result" role="status"></p>
   </section>
 
 
@@ -161,7 +166,6 @@
         <option value="payu">PayU India</option>
         <option value="braintree-paypal">Braintree + PayPal</option>
         <option value="paddle">Paddle</option>
-        <option value="adyen">Adyen</option>
       </select>
       <button type="submit">भुगतान शुरू करो</button>
     </form>
@@ -257,6 +261,22 @@
   <p>TriNetra · डोमेन: trinetra-8b846.web.app · trinetra-8b846.firebaseapp.com</p>
   <p>Cloudflare + Appwrite मुख्य आधार · Render सिर्फ़ कॉल/संदेश/रीयल-टाइम · Firebase सिर्फ़ डोमेन</p>
 </footer>
+
+<!-- In-app media viewer: photo/video/audio/PDF/doc yahin khulta hai,
+     dusre app me jana nahi padta. Band karne par feed par wapas. -->
+<div id="media-viewer" class="media-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="media-viewer-title">
+  <div class="media-viewer-box">
+    <div class="media-viewer-head">
+      <strong id="media-viewer-title">मीडिया</strong>
+      <span class="media-viewer-actions">
+        <a id="media-viewer-download" href="#" download>⬇ डाउनलोड</a>
+        <button type="button" id="media-viewer-close">✕ बंद करो</button>
+      </span>
+    </div>
+    <div id="media-viewer-body" class="media-viewer-body"></div>
+    <p id="media-viewer-note" class="note"></p>
+  </div>
+</div>
 
 <script src="app.js"></script>
 </body>

@@ -24,3 +24,21 @@ form label { font-weight: 600; }
 .main-nav a { color: var(--accent); font-weight: 700; text-decoration: none; }
 body.dark { background: #111827; color: #f3f4f6; }
 body.dark .plan, body.dark .downloads li { border-color: #ffffff33; }
+
+/* In-app media viewer modal */
+.media-viewer { position: fixed; inset: 0; background: rgba(0,0,0,.82); z-index: 50;
+  display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.media-viewer[hidden] { display: none; }
+.media-viewer-box { background: Canvas; color: CanvasText; border-radius: 14px;
+  width: min(920px, 100%); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.media-viewer-head { display: flex; justify-content: space-between; align-items: center;
+  gap: 1rem; padding: .7rem 1rem; border-bottom: 1px solid #8884; flex-wrap: wrap; }
+.media-viewer-actions { display: flex; gap: .6rem; align-items: center; }
+.media-viewer-actions a { color: var(--accent); font-weight: 700; text-decoration: none; }
+.media-viewer-body { padding: 1rem; overflow: auto; text-align: center; }
+.media-viewer-body img, .media-viewer-body video { max-width: 100%; max-height: 72vh; border-radius: 8px; }
+.media-viewer-body audio { width: 100%; }
+.media-viewer-body iframe, .media-viewer-body embed { width: 100%; height: 72vh; border: 0; }
+.media-viewer-body pre { text-align: left; white-space: pre-wrap; word-break: break-word; }
+.media-thumb { max-width: 100%; max-height: 320px; border-radius: 10px; cursor: pointer; display: block; }
+.translate-out { white-space: pre-wrap; }
