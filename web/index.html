@@ -1,226 +1,324 @@
 <!doctype html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TriNetra — एक ऐप, हर प्लेटफ़ॉर्म</title>
+<title>TriNetra</title>
 <meta name="description" content="TriNetra Super-App: feed, reels, messenger, marketplace, wallet, AI.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
+<!-- Splash: app khulte hi thodi der sunehra logo, phir login/feed -->
+<div id="splash" role="status" aria-label="TriNetra is opening">
+  <img src="logo.svg" alt="TriNetra logo" width="160" height="160">
+  <p>TriNetra</p>
+</div>
+
+<header class="topbar">
   <img class="logo" src="logo.svg" alt="TriNetra logo" width="72" height="72">
-  <h1>TriNetra</h1>
-  <p>एक ऐप। हर प्लेटफ़ॉर्म। पूरी दुनिया।</p>
-  <p class="status" id="api-status">सर्वर जाँच हो रही है…</p>
+  <div class="topbar-title">
+    <h1>TriNetra</h1>
+    <p class="status" id="user-line"></p>
+  </div>
+  <div class="topbar-actions">
+    <button type="button" data-view="messenger" aria-label="Messenger">💬</button>
+    <button type="button" data-view="notifications" aria-label="Notifications">🔔</button>
+    <button type="button" data-view="menu" aria-label="Menu">☰</button>
+  </div>
 </header>
 
-<nav aria-label="मुख्य मेनू" class="main-nav bottom-nav">
-  <a href="#social-section">🏠<span>Home</span></a>
-  <a href="#social-section">🎬<span>Reels</span></a>
-  <a href="#menu-section">👥<span>Friends</span></a>
-  <a href="#wallet-section">📊<span>Dashboard</span></a>
-  <a href="#menu-section">🔔<span>Notifications</span></a>
-  <a href="#profile-section">👤<span>Profile</span></a>
+<!-- Neeche wali patti (blueprint): Home, Reels, Friends, Dashboard, Notifications, Profile + Menu -->
+<nav aria-label="Main menu" class="main-nav bottom-nav">
+  <a href="#social-section" data-view="home">🏠<span>Home</span></a>
+  <a href="#reels-section" data-view="reels">🎬<span>Reels</span></a>
+  <a href="#friends-section" data-view="friends">👥<span>Friends</span></a>
+  <a href="#wallet-section" data-view="dashboard">📊<span>Dashboard</span></a>
+  <a href="#notifications-section" data-view="notifications">🔔<span>Notifications</span></a>
+  <a href="#profile-section" data-view="profile">👤<span>Profile</span></a>
+  <a href="#menu-section" data-view="menu">☰<span>Menu</span></a>
 </nav>
 
 <main>
+  <!-- ============ LOGIN PEHLE (koi skip nahi) ============ -->
   <section aria-labelledby="login-h" id="login-section" class="login-card">
-    <h2 id="login-h">TriNetra me login karo</h2>
-    <p>मालिक अपने Gmail से लॉगिन करेगा तो सब कुछ मुफ़्त चलेगा, बाकी सबके लिए नीचे वाले मूल्य लगेंगे। पासवर्ड सीधे Appwrite को जाता है, यहाँ सहेजा नहीं जाता।</p>
+    <img class="login-logo" src="logo.svg" alt="TriNetra logo" width="120" height="120">
+    <h2 id="login-h">TriNetra</h2>
     <form id="auth-form">
-      <label for="auth-name">नाम (सिर्फ़ नया खाता)</label>
-      <input id="auth-name" type="text" autocomplete="name" placeholder="आपका नाम">
-      <label for="auth-email">Gmail / ईमेल</label>
-      <input id="auth-email" type="email" required autocomplete="email" placeholder="you@gmail.com">
-      <label for="auth-password">पासवर्ड</label>
-      <input id="auth-password" type="password" required minlength="8" autocomplete="current-password" placeholder="कम से कम 8 अक्षर">
-      <button type="submit" id="login-btn">लॉगिन करो</button>
-      <button type="button" id="register-btn">नया खाता बनाओ</button>
-      <button type="button" id="logout-btn" hidden>लॉगआउट</button>
+      <input id="auth-email" type="text" required autocomplete="username" placeholder="Email or mobile number" aria-label="Email or mobile number">
+      <input id="auth-password" type="password" required minlength="8" autocomplete="current-password" placeholder="Password" aria-label="Password">
+      <button type="submit" id="login-btn">Login</button>
+      <button type="button" id="register-btn">Create account</button>
     </form>
     <p id="auth-result" role="status"></p>
-    <p class="note">Appwrite सेटअप न हो तो सर्वर साफ़ बताएगा कि क्या बाकी है — नकली लॉगिन नहीं दिखेगा।</p>
+    <p class="language-row"><label for="login-language">Language</label>
+      <select id="login-language"><option value="en" selected>English (en)</option></select></p>
   </section>
 
+  <!-- ============ HOME / FEED ============ -->
+  <section aria-labelledby="social-h" id="social-section" hidden>
+    <h2 id="social-h">Feed</h2>
+    <form id="post-form">
+      <label for="post-text">Write a post — what's on your mind?</label>
+      <input id="post-text" type="text" placeholder="What's on your mind?">
+      <label for="post-media">Photo/video/PDF https link (optional)</label>
+      <input id="post-media" type="url" placeholder="https://…">
+      <label for="post-kind">Type</label>
+      <select id="post-kind"><option value="post">Post</option><option value="reel">Reel</option></select>
+      <label for="post-location">Location</label>
+      <input id="post-location" type="text">
+      <button type="submit">Post</button>
+    </form>
+    <p id="post-result" role="status"></p>
+    <p class="note">Uploading a file directly from your phone: the backend has an upload route, but setup to create an https link for the uploaded file is still pending — so post with an https link for now.</p>
 
+    <h3>Stories (24 hours)</h3>
+    <form id="story-form">
+      <label for="story-media">Story photo/video https link</label>
+      <input id="story-media" type="url" required placeholder="https://…">
+      <label for="story-caption">Caption</label>
+      <input id="story-caption" type="text" maxlength="500">
+      <button type="submit">Add story</button>
+    </form>
+    <p id="story-result" role="status"></p>
+    <div id="stories" class="story-row"><p>Loading…</p></div>
+
+    <h3>Posts</h3>
+    <div id="feed"><p>Loading…</p></div>
+  </section>
+
+  <!-- ============ REELS ============ -->
+  <section aria-labelledby="reels-h" id="reels-section" hidden>
+    <h2 id="reels-h">Reels</h2>
+    <form id="reel-form">
+      <label for="reel-text">Reel title/text</label>
+      <input id="reel-text" type="text" placeholder="Write about your reel">
+      <label for="reel-media">Video https link</label>
+      <input id="reel-media" type="url" required placeholder="https://…/video.mp4">
+      <button type="submit">Create reel</button>
+    </form>
+    <p id="reel-result" role="status"></p>
+    <div id="reels"><p>Loading…</p></div>
+  </section>
+
+  <!-- ============ FRIENDS ============ -->
+  <section aria-labelledby="friends-h" id="friends-section" hidden>
+    <h2 id="friends-h">Friends</h2>
+    <p>Send a follow request; posts are visible only after the other person accepts. Messages and calls work only when you follow each other (mutual). If either person unfollows, messages and calls stop.</p>
+    <form id="friend-form">
+      <label for="friend-id">Friend's TriNetra ID</label>
+      <input id="friend-id" type="text" required placeholder="TriNetra ID">
+      <label for="friend-action">Action</label>
+      <select id="friend-action">
+        <option value="request">Send follow request</option>
+        <option value="accept">Accept incoming request</option>
+        <option value="reject">Reject incoming request</option>
+        <option value="unfollow">Unfollow</option>
+        <option value="block">Block</option>
+        <option value="unblock">Unblock</option>
+      </select>
+      <button type="submit">Do it</button>
+      <button type="button" id="friend-status-btn">Check status</button>
+    </form>
+    <p id="friend-result" role="status"></p>
+    <p class="note">Friends list and suggestions setup is still pending — there is no list route in the backend yet, so no fake list will be shown. Follow/accept/block by ID works for real.</p>
+  </section>
+
+  <!-- ============ NOTIFICATIONS ============ -->
+  <section aria-labelledby="notifications-h" id="notifications-section" hidden>
+    <h2 id="notifications-h">Notifications</h2>
+    <p>Notifications setup is still pending — there is no notification route in the backend yet, so no fake notifications will be shown.</p>
+    <p>Follow request, comment and reaction notifications will appear here when setup is complete. Turn notifications on or off in <a href="#settings-section" data-view="settings">Settings</a>.</p>
+  </section>
+
+  <!-- ============ GROUPS ============ -->
+  <section aria-labelledby="groups-h" id="groups-section" hidden>
+    <h2 id="groups-h">Groups</h2>
+    <form id="group-form">
+      <label for="group-name">Group name</label>
+      <input id="group-name" type="text" required>
+      <label for="group-desc">Description</label>
+      <input id="group-desc" type="text">
+      <label for="group-type">Type</label>
+      <select id="group-type">
+        <option value="normal">General group</option>
+        <option value="complaint">Complaint/improvement group</option>
+      </select>
+      <label for="group-category">Category (e.g. cricket, road)</label>
+      <input id="group-category" type="text">
+      <button type="submit">Create group</button>
+    </form>
+    <p id="group-result" role="status"></p>
+    <div id="groups"><p>Loading…</p></div>
+    <p class="note">Joining a group and posting inside a group setup is still pending — creating groups and the group list work for real.</p>
+  </section>
+
+  <!-- ============ PROFILE ============ -->
   <section aria-labelledby="profile-h" id="profile-section" hidden>
-    <h2 id="profile-h">मेरी प्रोफ़ाइल</h2>
+    <h2 id="profile-h">My profile</h2>
     <form id="profile-form">
       <label for="profile-bio">Bio</label>
       <input id="profile-bio" type="text" maxlength="500">
-      <label for="profile-photo">प्रोफ़ाइल फोटो URL (https)</label>
+      <label for="profile-photo">Profile photo URL (https)</label>
       <input id="profile-photo" type="url" placeholder="https://…">
-      <label for="profile-cover">कवर फोटो URL (https)</label>
+      <label for="profile-cover">Cover photo URL (https)</label>
       <input id="profile-cover" type="url" placeholder="https://…">
-      <label for="profile-status">स्टेटस</label>
+      <label for="profile-status">Status</label>
       <input id="profile-status" type="text" maxlength="200">
-      <label><input id="profile-applock" type="checkbox"> ऐप लॉक चालू</label>
-      <button type="submit">प्रोफ़ाइल सहेजो</button>
+      <label><input id="profile-applock" type="checkbox"> App lock on</label>
+      <button type="submit">Save profile</button>
     </form>
     <p id="profile-result" role="status"></p>
-    <h3>3D अवतार (three.ws)</h3>
-    <p class="note">पूरा 3D अवतार paid नहीं है। Muft avatar में basic style सबके लिए मुफ़्त है। Premium avatar ₹199 एक बार है — realistic selfie, ज़्यादा कपड़े/बाल और GLB export; उसका खर्चा उपयोगकर्ता के भुगतान से निकलेगा। मालिक के लिए दोनों बिल्कुल मुफ़्त।</p>
-    <button type="button" id="avatar-free-button">Muft avatar</button>
-    <button type="button" id="avatar-premium-button">Premium avatar ₹199 (मालिक मुफ़्त)</button>
+    <h3>3D avatar (three.ws)</h3>
+    <p class="note">The full 3D avatar is not paid-only. The free avatar has a basic style that is free for everyone. The premium avatar is ₹199 one-time — realistic selfie, more clothes/hair and GLB export; its cost comes from the user's payment. Both are completely free for the owner.</p>
+    <button type="button" id="avatar-free-button">Free avatar</button>
+    <button type="button" id="avatar-premium-button">Premium avatar ₹199 (free for owner)</button>
     <p id="avatar-result" role="status"></p>
   </section>
 
-
-  <section aria-labelledby="social-h" id="social-section" hidden>
-    <h2 id="social-h">फ़ीड, स्टोरी, रील्स</h2>
-    <form id="post-form">
-      <label for="post-text">पोस्ट लिखो</label>
-      <input id="post-text" type="text" placeholder="क्या सोच रहे हो?">
-      <label for="post-media">मीडिया URL (https, वैकल्पिक)</label>
-      <input id="post-media" type="url" placeholder="https://…">
-      <label for="post-kind">प्रकार</label>
-      <select id="post-kind"><option value="post">पोस्ट</option><option value="reel">रील</option></select>
-      <label for="post-location">लोकेशन</label>
-      <input id="post-location" type="text">
-      <button type="submit">पोस्ट करो</button>
-    </form>
-    <p id="post-result" role="status"></p>
-    <h3>स्टोरी (24 घंटे)</h3>
-    <div id="stories"><p>लोड हो रही है…</p></div>
-    <h3>फ़ीड</h3>
-    <div id="feed"><p>लोड हो रहा है…</p></div>
-    <h3>रील्स</h3>
-    <div id="reels"><p>लोड हो रही है…</p></div>
-  </section>
-
+  <!-- ============ MARKETPLACE ============ -->
   <section aria-labelledby="market-h" id="market-section" hidden>
-    <h2 id="market-h">मार्केटप्लेस</h2>
+    <h2 id="market-h">Marketplace</h2>
     <form id="product-form">
-      <label for="product-title">सामान का नाम</label>
+      <label for="product-title">Item name</label>
       <input id="product-title" type="text" required>
-      <label for="product-desc">विवरण</label>
+      <label for="product-desc">Description</label>
       <input id="product-desc" type="text">
-      <label for="product-price">मूल्य ₹</label>
+      <label for="product-price">Price ₹</label>
       <input id="product-price" type="number" min="0" required>
-      <label for="product-size">आकार</label><input id="product-size" type="text">
-      <label for="product-color">रंग</label><input id="product-color" type="text">
-      <label for="product-material">किसका बना है</label><input id="product-material" type="text">
-      <button type="submit">बेचने के लिए लगाओ</button>
+      <label for="product-size">Size</label><input id="product-size" type="text">
+      <label for="product-color">Color</label><input id="product-color" type="text">
+      <label for="product-material">Material</label><input id="product-material" type="text">
+      <button type="submit">List for sale</button>
     </form>
     <p id="product-result" role="status"></p>
-    <div id="products"><p>लोड हो रहा है…</p></div>
+    <div id="products"><p>Loading…</p></div>
   </section>
 
+  <!-- ============ COMPLAINT ============ -->
   <section aria-labelledby="complaint-h" id="complaint-section" hidden>
-    <h2 id="complaint-h">शिकायत / सुधार</h2>
+    <h2 id="complaint-h">Complaint / improvement</h2>
     <form id="complaint-form">
-      <label for="complaint-title">समस्या</label>
+      <label for="complaint-title">Problem</label>
       <input id="complaint-title" type="text" required>
-      <label for="complaint-category">श्रेणी (जैसे cricket, road)</label>
+      <label for="complaint-category">Category (e.g. cricket, road)</label>
       <input id="complaint-category" type="text">
-      <button type="submit">शिकायत दर्ज करो</button>
+      <button type="submit">Submit complaint</button>
     </form>
     <p id="complaint-result" role="status"></p>
-    <div id="complaints"><p>लोड हो रही है…</p></div>
-    <p class="note">शिकायत का स्तर यहाँ बढ़ता है, लेकिन बाहर किसी अधिकारी को कुछ नहीं भेजा जाता — असली भेजना तुम्हारी मंज़ूरी से होगा।</p>
+    <div id="complaints"><p>Loading…</p></div>
+    <p class="note">The complaint level increases here, but nothing is sent to any official outside — real sending will happen only with your approval.</p>
   </section>
 
+  <!-- ============ MESSENGER ============ -->
   <section aria-labelledby="messenger-h" id="messenger-section" hidden>
-    <h2 id="messenger-h">मैसेंजर</h2>
-    <p>सिर्फ़ म्यूचुअल फॉलोवर्स ही संदेश कर सकते हैं। Kalki मालिक का प्रसारण सबको दिखता है; मालिक को भेजा निजी संदेश सिर्फ़ तुम और मालिक देखोगे।</p>
-    <h3>Kalki प्रसारण</h3>
-    <div id="owner-broadcast"><p>लोड हो रहा है…</p></div>
+    <h2 id="messenger-h">Messenger</h2>
+    <p>Only mutual followers can message. Kalki's owner broadcast is visible to everyone; a private message sent to the owner is visible only to you and the owner.</p>
+    <h3>Kalki broadcast</h3>
+    <div id="owner-broadcast"><p>Loading…</p></div>
     <form id="owner-message-form">
-      <label for="owner-message-text">Kalki को निजी संदेश</label>
+      <label for="owner-message-text">Private message to Kalki</label>
       <input id="owner-message-text" type="text" required>
-      <button type="submit">मालिक को भेजो</button>
+      <button type="submit">Send to owner</button>
     </form>
     <p id="owner-message-result" role="status"></p>
-    <h3>मेरी बातचीत</h3>
-    <div id="conversations"><p>लोड हो रही है…</p></div>
+    <h3>My conversations</h3>
+    <div id="conversations"><p>Loading…</p></div>
     <form id="chat-settings-form">
-      <label for="chat-theme">चैट थीम</label>
+      <label for="chat-theme">Chat theme</label>
       <input id="chat-theme" type="text" placeholder="default / dark">
-      <label><input id="chat-msg-enabled" type="checkbox" checked> संदेश चालू</label>
-      <label><input id="chat-call-enabled" type="checkbox" checked> कॉल चालू</label>
-      <button type="submit">चैट सेटिंग सहेजो</button>
+      <label><input id="chat-msg-enabled" type="checkbox" checked> Messages on</label>
+      <label><input id="chat-call-enabled" type="checkbox" checked> Calls on</label>
+      <button type="submit">Save chat settings</button>
     </form>
     <p id="chat-settings-result" role="status"></p>
   </section>
 
+  <!-- ============ DASHBOARD / WALLET ============ -->
   <section aria-labelledby="wallet-h" id="wallet-section" hidden>
-    <h2 id="wallet-h">वॉलेट और भुगतान</h2>
-    <div id="wallet"><p>लोड हो रहा है…</p></div>
+    <h2 id="wallet-h">Dashboard — Wallet and payments</h2>
+    <div id="wallet"><p>Loading…</p></div>
     <form id="checkout-form">
-      <label for="checkout-plan">योजना ID (जैसे paid-boost-day, ai-chatbot)</label>
+      <label for="checkout-plan">Plan ID (e.g. paid-boost-day, ai-chatbot)</label>
       <input id="checkout-plan" type="text" required>
-      <label for="checkout-gateway">भुगतान माध्यम</label>
+      <label for="checkout-gateway">Payment method</label>
       <select id="checkout-gateway">
         <option value="payu">PayU India</option>
         <option value="braintree-paypal">Braintree + PayPal</option>
         <option value="paddle">Paddle</option>
       </select>
-      <button type="submit">भुगतान शुरू करो</button>
+      <button type="submit">Start payment</button>
     </form>
     <p id="checkout-result" role="status"></p>
-    <p class="note">मालिक के लिए हर योजना मुफ़्त है — भुगतान माध्यम खुलेगा ही नहीं। बाकी सबके लिए चुने माध्यम का असली चेकआउट खुलेगा; सेटअप बाकी हो तो सर्वर साफ़ बताएगा।</p>
+    <p class="note">Every plan is free for the owner — no payment method will open. For everyone else, the real checkout of the chosen method will open; if setup is pending, the server will say so clearly.</p>
   </section>
 
+  <section aria-labelledby="plans-h" id="plans-section" hidden>
+    <h2 id="plans-h">Plans and prices</h2>
+    <div id="plans" class="plans"><p>Loading prices from the server…</p></div>
+  </section>
+
+  <!-- ============ AI ============ -->
   <section aria-labelledby="ai-h" id="ai-section" hidden>
     <h2 id="ai-h">TriNetra AI</h2>
     <form id="ai-form">
-      <label for="ai-mode">मोड</label>
+      <label for="ai-mode">Mode</label>
       <select id="ai-mode">
-        <option value="chatbot">Chatbot (रोज़ 8 मुफ़्त)</option>
-        <option value="agentic">Agentic AI (पहली बार 20 क्रेडिट मुफ़्त)</option>
+        <option value="chatbot">Chatbot (8 free per day)</option>
+        <option value="agentic">Agentic AI (20 free credits the first time)</option>
         <option value="super">Super Agentic AI</option>
         <option value="os">OS Creation</option>
       </select>
-      <label for="ai-message">सवाल</label>
+      <label for="ai-message">Question</label>
       <input id="ai-message" type="text" required>
-      <button type="submit">AI से पूछो</button>
+      <button type="submit">Ask AI</button>
     </form>
     <p id="ai-result" role="status"></p>
     <form id="translate-form">
-      <label for="translate-text">अनुवाद के लिए पाठ</label>
+      <label for="translate-text">Text to translate</label>
       <input id="translate-text" type="text" required>
-      <label for="translate-target">भाषा कोड (hi, en, bn…)</label>
-      <input id="translate-target" type="text" value="hi" required>
-      <button type="submit">अनुवाद करो</button>
+      <label for="translate-target">Language code (en, hi, bn…)</label>
+      <input id="translate-target" type="text" value="en" required>
+      <button type="submit">Translate</button>
     </form>
     <p id="translate-result" role="status"></p>
-    <h3>आपदा चेतावनी (मेरे स्थान के लिए)</h3>
-    <div id="disaster-alerts"><p>स्थान मिलने पर चेतावनी जाँची जाएगी।</p></div>
+    <h3>Disaster alerts (for my location)</h3>
+    <div id="disaster-alerts"><p>Alerts will be checked once your location is available.</p></div>
   </section>
 
-
+  <!-- ============ MENU (blueprint pure hisse) ============ -->
   <section aria-labelledby="menu-h" id="menu-section" hidden>
     <h2 id="menu-h">Menu</h2>
-  <section aria-labelledby="download-h">
-    <h3 id="download-h">Download — sabhi OS</h3>
-    <p id="os-line">आपका डिवाइस पहचाना जा रहा है…</p>
+    <div class="menu-grid">
+      <a href="#friends-section" data-view="friends">👥 Friends</a>
+      <a href="#wallet-section" data-view="dashboard">📊 Dashboard</a>
+      <span class="menu-off">🕰 Memories — setup pending</span>
+      <span class="menu-off">🔖 Saved — setup pending</span>
+      <a href="#groups-section" data-view="groups">👨‍👩‍👧 Groups</a>
+      <a href="#reels-section" data-view="reels">🎬 Reels</a>
+      <a href="#market-section" data-view="market">🛒 Marketplace</a>
+      <a href="#social-section" data-view="home">📰 Feeds</a>
+      <a href="#messenger-section" data-view="messenger">💬 Messenger</a>
+      <a href="#ai-section" data-view="ai">🤖 TriNetra AI</a>
+      <a href="#complaint-section" data-view="complaint">📣 Complaint / improvement</a>
+      <span class="menu-off">🆘 Help and support — setup pending (message Kalki on Messenger for now)</span>
+      <a href="#settings-section" data-view="settings">⚙ Settings and privacy</a>
+      <span class="menu-off">💼 Professional access — setup pending</span>
+    </div>
+
+    <p><button type="button" id="logout-btn">Logout</button></p>
+    <h3 id="download-h">Download — all OS</h3>
+    <p id="os-line">Detecting your device…</p>
     <ul id="download-list" class="downloads"></ul>
-    <p class="note">नोट: ऐप बिल्ड GitHub Actions से बनेंगे (docs/DEPLOY.md)। यहाँ कोई नकली डाउनलोड लिंक नहीं दिया गया है — बिल्ड तैयार होते ही असली लिंक यहाँ आएँगे। वेब संस्करण यही पन्ना है।</p>
+    <p class="note">Note: app builds will be made with GitHub Actions (docs/DEPLOY.md). No fake download link is given here — real links will appear here as soon as builds are ready. The web version is this page.</p>
   </section>
 
-    <ul>
-      <li><a href="#messenger-section">Messenger</a> · <a href="#ai-section">TriNetra AI</a> · <a href="#market-section">Marketplace</a> · <a href="#settings-section">Settings</a> · <a href="#complaint-section">शिकायत</a></li>
-      <li>Friends — म्यूचुअल नियम backend में है, फ्रेंड सूची का setup baki है</li>
-      <li>Memories — setup baki</li>
-      <li>Saved — setup baki</li>
-      <li>Groups — backend है, वेब सूची setup baki</li>
-      <li>Help and support — setup baki (Kalki को Messenger से लिखो)</li>
-      <li>Professional access — setup baki</li>
-      <li>Notifications — setup baki, कोई नकली नोटिफ़िकेशन नहीं</li>
-    </ul>
-  </section>
-
+  <!-- ============ SETTINGS (blueprint pure hisse) ============ -->
   <section aria-labelledby="settings-h" id="settings-section" hidden>
     <h2 id="settings-h">Settings and privacy</h2>
     <form id="settings-form">
-      <label for="settings-language">भाषा</label>
-      <select id="settings-language">
-        <option value="hi">हिंदी</option><option value="en">English</option>
-        <option value="bn">বাংলা</option><option value="ta">தமிழ்</option>
-        <option value="te">తెలుగు</option>
-      </select>
+      <label for="settings-language">Language</label>
+      <select id="settings-language"><option value="en" selected>English (en)</option></select>
       <label><input id="settings-dark" type="checkbox"> Dark mode</label>
       <label><input id="settings-notifications" type="checkbox" checked> Notifications</label>
       <label><input id="settings-active" type="checkbox" checked> Active Status</label>
@@ -237,27 +335,57 @@
         <option value="medium">Medium</option>
         <option value="low">Low</option>
       </select>
-      <button type="submit">सेटिंग सहेजो</button>
+      <button type="submit">Save settings</button>
     </form>
     <p id="settings-result" role="status"></p>
-    <ul>
-      <li>Your Account (Password, security, verification) — setup baki</li>
-      <li>Privacy Checkup, Family Centre — setup baki</li>
-      <li>Accessibility, Tab bar, Time management, Browser — setup baki</li>
-      <li>Professional mode, tagging, blocking सूची — setup baki</li>
-      <li>Terms, Privacy Policy, Cookies, Community Standards — setup baki</li>
-    </ul>
-  </section>
 
-  <section aria-labelledby="plans-h">
-    <h2 id="plans-h">योजनाएँ और मूल्य</h2>
-    <div id="plans" class="plans"><p>मूल्य सर्वर से लाए जा रहे हैं…</p></div>
+    <h3>Your Account</h3>
+    <ul>
+      <li>Password, security, personal details — setup pending</li>
+      <li>Connected experiences, ad preferences, verification — setup pending</li>
+    </ul>
+    <h3>Tools and resources</h3>
+    <ul>
+      <li>Privacy Checkup — setup pending</li>
+      <li>Family Centre — setup pending</li>
+      <li>Default audience settings — works for real above</li>
+    </ul>
+    <h3>Preferences</h3>
+    <ul>
+      <li>Content preferences, Reaction preferences — setup pending</li>
+      <li>Notifications, Language and region, Media, Dark mode — works for real above</li>
+      <li>Accessibility, Tab bar, Time management, Browser — setup pending</li>
+    </ul>
+    <h3>Audience and visibility</h3>
+    <ul>
+      <li><a href="#profile-section" data-view="profile">Profile details</a> — works for real</li>
+      <li>Professional mode, How people can find and contact you — setup pending</li>
+      <li>Posts, Stories, Pages, Reels visibility — setup pending</li>
+    </ul>
+    <h3>Permissions / Safety</h3>
+    <ul>
+      <li>Camera roll sharing suggestions, Ads in content you've created — setup pending</li>
+      <li>Avatars — works for real in <a href="#profile-section" data-view="profile">Profile</a></li>
+      <li>Followers and public content, Profile and tagging, Blocking — blocking works for real in <a href="#friends-section" data-view="friends">Friends</a>, the rest is setup pending</li>
+      <li>Active Status — works for real above</li>
+    </ul>
+    <h3>Payments and Activity</h3>
+    <ul>
+      <li><a href="#wallet-section" data-view="dashboard">Wallet and payment history</a> — works for real</li>
+      <li>Ads payments, Payouts, Activity log — setup pending</li>
+      <li>Device permissions, Apps and websites, Business integrations — setup pending</li>
+      <li>Learn how to manage your information, WhatsApp integration — setup pending</li>
+    </ul>
+    <h3>Community Standards and legal policies</h3>
+    <ul>
+      <li>Terms of Service, Privacy Policy, Cookies Policy, Community Standards — setup pending</li>
+    </ul>
   </section>
 </main>
 
 <footer>
-  <p>TriNetra · डोमेन: trinetra-8b846.web.app · trinetra-8b846.firebaseapp.com</p>
-  <p>Cloudflare + Appwrite मुख्य आधार · Render सिर्फ़ कॉल/संदेश/रीयल-टाइम · Firebase सिर्फ़ डोमेन</p>
+  <p>TriNetra · Domain: trinetra-8b846.web.app · trinetra-8b846.firebaseapp.com</p>
+  <p>Cloudflare + Appwrite are the main foundation · Render only for calls/messages/real-time · Firebase only for the domain</p>
 </footer>
 
 <!-- In-app media viewer: photo/video/audio/PDF/doc yahin khulta hai,
@@ -265,10 +393,10 @@
 <div id="media-viewer" class="media-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="media-viewer-title">
   <div class="media-viewer-box">
     <div class="media-viewer-head">
-      <strong id="media-viewer-title">मीडिया</strong>
+      <strong id="media-viewer-title">Media</strong>
       <span class="media-viewer-actions">
-        <a id="media-viewer-download" href="#" download>⬇ डाउनलोड</a>
-        <button type="button" id="media-viewer-close">✕ बंद करो</button>
+        <a id="media-viewer-download" href="#" download>⬇ Download</a>
+        <button type="button" id="media-viewer-close">✕ Close</button>
       </span>
     </div>
     <div id="media-viewer-body" class="media-viewer-body"></div>

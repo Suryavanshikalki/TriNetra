@@ -61,3 +61,42 @@ main section{background:#fff;border-radius:14px;padding:1rem;margin:.8rem 0;bord
 .bottom-nav a span{font-size:.65rem}
 body.logged-in{padding-bottom:76px}
 body.dark{background:#111827} body.dark main section,body.dark .login-card,body.dark .bottom-nav{background:#1f2937;color:#f3f4f6}
+
+/* Facebook jaisa roop: splash, topbar, tabs, menu grid */
+#splash{position:fixed;inset:0;background:#140b06;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;transition:opacity .5s}
+#splash img{border-radius:32px}
+#splash p{color:#f6c453;font-size:1.8rem;font-weight:800;margin:0}
+#splash.splash-hide{opacity:0;pointer-events:none}
+.topbar{display:flex;align-items:center;gap:.8rem;text-align:left}
+.topbar-title{flex:1}.topbar-title h1{font-size:1.4rem}
+.topbar-actions{display:none;gap:.4rem}
+.topbar-actions button{background:#e4e6eb;color:#111;border-radius:50%;width:42px;height:42px;padding:0;font-size:1.1rem}
+body.logged-in .topbar{position:sticky;top:0;background:#fff;z-index:30;box-shadow:0 1px 6px #0002;padding:.4rem 1rem}
+body.logged-in .topbar-actions{display:flex}
+body.logged-in .topbar-title p{display:none}
+body.logged-in .topbar-title #user-line{display:block;font-size:.85rem}
+body:not(.logged-in) .topbar{flex-direction:column;text-align:center}
+.oauth-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.oauth-grid button{background:#fff;color:#111;border:1px solid #ccd0d5}
+.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin-bottom:1rem}
+.menu-grid a,.menu-grid .menu-off{background:#f0f2f5;border-radius:12px;padding:1rem .8rem;font-weight:700;color:#111;text-decoration:none}
+.menu-grid .menu-off{opacity:.65;font-weight:600}
+.bottom-nav a.tab-active{color:#b8860b;border-top:3px solid #d4af37}
+.post-card{margin:.8rem 0}
+.reaction-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.5rem 0}
+.reaction-row button{background:#f0f2f5;color:#111;padding:.35rem .6rem;font-size:.9rem}
+.story-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem}
+body.dark .topbar{background:#1f2937} body.dark .menu-grid a,body.dark .menu-grid .menu-off,
+body.dark .reaction-row button,body.dark .oauth-grid button{background:#374151;color:#f3f4f6}
+@media(max-width:560px){.oauth-grid{grid-template-columns:1fr}.bottom-nav a span{font-size:.58rem}}
+body:not(.logged-in) nav,body:not(.logged-in) footer,body:not(.logged-in) #plans-section{display:none}
+/* Clean login page: logo, TriNetra, email/mobile, password, Login,
+   Create account, language select. Header appears after login. */
+body:not(.logged-in) header{display:none}
+.login-card{text-align:center;margin-top:2rem}
+.login-logo{border-radius:24px}
+.login-card h2{margin:.4rem 0 1rem;font-size:1.8rem}
+.login-card form{margin:0 auto}
+.language-row{display:flex;gap:.5rem;align-items:center;justify-content:center;margin-top:1rem}
+.language-row label{font-weight:600}
+select{padding:.55rem;border-radius:8px;border:1px solid #8888;max-width:100%}
