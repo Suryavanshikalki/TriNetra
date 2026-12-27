@@ -100,3 +100,16 @@ body:not(.logged-in) header{display:none}
 .language-row{display:flex;gap:.5rem;align-items:center;justify-content:center;margin-top:1rem}
 .language-row label{font-weight:600}
 select{padding:.55rem;border-radius:8px;border:1px solid #8888;max-width:100%}
+
+/* Phase 7: login ke aur tareeke, post actions, notifications */
+.link-btn{background:none;color:#b8860b;padding:.3rem;font-weight:700}
+.more-login{margin-top:1rem;text-align:left;border-top:1px solid #e4e6eb;padding-top:.6rem}
+.more-login summary{cursor:pointer;font-weight:700;text-align:center}
+.more-login h3{margin:.9rem 0 .4rem;font-size:1rem}
+.more-login form{max-width:none}
+.post-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.post-actions button{background:#f0f2f5;color:#111;padding:.4rem .7rem;font-size:.9rem}
+.plan.unread{border-left:4px solid #d4af37}
+input[type=file]{min-width:0;width:100%}
+body.dark .post-actions button{background:#374151;color:#f3f4f6}
+body.dark .more-login{border-top-color:#374151}

@@ -174,19 +174,28 @@ function showAuthState(user, isOwner) {
   }
 }
 
+let currentUser = null;
 async function api(path, { method = 'GET', body, auth = false } = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
     method,
     headers: {
       'content-type': 'application/json',
       ...(auth && getToken() ? { authorization: `Bearer ${getToken()}` } : {}),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    throw new Error(`Server could not be reached (${path}): ${e.message}`);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const missing = data.missing ? ` (missing: ${data.missing.join(', ')})` : '';
-    throw new Error((data.message || data.error || `HTTP ${res.status}`) + missing);
+    const allowed = data.allowed ? ` (allowed: ${data.allowed.join(', ')})` : '';
+    const detail = data.message && data.error ? `${data.message} [${data.error}]`
+      : (data.message || data.error || `HTTP ${res.status}`);
+    throw new Error(detail + missing + allowed);
   }
   return data;
 }
@@ -498,7 +507,20 @@ function postCard(p) {
     <div class="reaction-row">${REACTIONS.map(([t,label]) =>
       `<button type="button" data-react="${esc(p.id)}" data-react-type="${t}">${label}</button>`).join('')}
       <span data-react-counts="${esc(p.id)}" role="status"></span></div>
-    <p><button type="button" data-comments-toggle="${esc(p.id)}">💬 View / write comments</button></p>
+    <p class="post-actions">
+      <button type="button" data-comments-toggle="${esc(p.id)}">💬 Comments</button>
+      <button type="button" data-save-post="${esc(p.id)}">🔖 Save</button>
+      ${!currentUser || p.authorId === currentUser.id ? `
+      <button type="button" data-edit-post="${esc(p.id)}">✏ Edit</button>
+      <button type="button" data-delete-post="${esc(p.id)}">🗑 Delete</button>
+      <button type="button" data-boost-post="${esc(p.id)}">🚀 Boost</button>` : ''}
+      <span data-post-action-result="${esc(p.id)}" role="status"></span>
+    </p>
+    <form data-edit-form="${esc(p.id)}" hidden>
+      <label>Edit post text <input type="text" value="${esc(p.text)}"></label>
+      <label>Location <input type="text" value="${esc(p.location || '')}"></label>
+      <button type="submit">Save changes</button>
+    </form>
     <div data-comments-box="${esc(p.id)}" hidden>
       <div data-comments-list="${esc(p.id)}"><p>Loading…</p></div>
       <form data-comment-form="${esc(p.id)}">
@@ -665,8 +687,8 @@ async function loadPhase4() {
   try {
     const { conversations } = await api('/api/messenger/conversations', { auth: true });
     show('conversations', conversations.length ? conversations.map((c) =>
-      `<p>${esc(c.type)} · ${esc(c.name || c.id)}</p>`).join('')
-      : '<p>No conversations yet. A conversation starts after a mutual follow.</p>');
+      `<p><button type="button" data-open-chat="${esc(c.id)}" data-chat-name="${esc(c.name || c.type || 'Chat')}">💬 ${esc(c.type)} · ${esc(c.name || c.id)}</button></p>`).join('')
+      : '<p>No conversations yet. Start one above after a mutual follow.</p>');
   } catch (e) { show('conversations', `<p>Conversations could not be loaded: ${esc(e.message)}</p>`); }
   try {
     const w = await api('/api/wallet', { auth: true });
@@ -861,8 +883,8 @@ function stopCallTranslate(rec) {
 
 // ---- Facebook jaisa roop: splash, tabs, login ke baaki tareeke,
 // story/reel banana, friends, groups ----
-// Jo backend rasta hai usi se joda hai; jo nahi hai wahan saaf
-// "setup baki" dikhta hai, dummy safalta nahi.
+// Har hissa backend ke asal raste se juda hai; server error
+// saaf dikhta hai, dummy safalta kahin nahi.
 
 // Splash: sunehra logo thodi der, phir login ya feed.
 setTimeout(() => document.getElementById('splash')?.classList.add('splash-hide'), 1400);
@@ -874,6 +896,8 @@ const VIEWS = {
   profile: ['profile-section'], menu: ['menu-section'], settings: ['settings-section'],
   groups: ['groups-section'], market: ['market-section'], messenger: ['messenger-section'],
   ai: ['ai-section'], complaint: ['complaint-section'],
+  pages: ['pages-section'], live: ['live-section'], memories: ['memories-section'],
+  saved: ['saved-section'], help: ['help-section'], professional: ['professional-section'],
 };
 const ALL_SECTIONS = [...new Set(Object.values(VIEWS).flat())];
 function showView(name) {
@@ -883,6 +907,16 @@ function showView(name) {
   document.querySelectorAll('.bottom-nav a').forEach((a) =>
     a.classList.toggle('tab-active', a.dataset.view === name));
   if (name === 'groups') loadGroups();
+  if (name === 'notifications') loadNotifications();
+  if (name === 'friends') loadFriends();
+  if (name === 'pages') loadPages();
+  if (name === 'live') loadLive();
+  if (name === 'memories') loadMemories();
+  if (name === 'saved') loadSaved();
+  if (name === 'help') loadSupport();
+  if (name === 'professional') loadProfessional();
+  if (name === 'dashboard') { loadBoostPlans(); loadBoostMine(); }
+  if (name === 'messenger') loadPhase4();
   window.scrollTo({ top: 0 });
 }
 document.addEventListener('click', (e) => {
@@ -895,6 +929,7 @@ document.addEventListener('click', (e) => {
 // Login ke baad seedha feed; logout par login panna.
 const _showAuthStateFb = showAuthState;
 showAuthState = function (user, isOwner) {
+  currentUser = user || null;
   _showAuthStateFb(user, isOwner);
   document.getElementById('user-line').textContent = user
     ? `${user.name || user.email}${isOwner ? ' · Owner (everything free)' : ''}` : '';
@@ -931,7 +966,7 @@ document.getElementById('reel-form').addEventListener('submit', async (e) => {
 });
 
 // Friends: follow/accept/reject/unfollow/block backend se asal.
-const FRIEND_DONE = { request: 'Follow request sent. Posts will be visible after the other person accepts.',
+const FRIEND_DONE = { follow: 'Follow request sent. Posts will be visible after the other person accepts.',
   accept: 'Request accepted.', reject: 'Request rejected.',
   unfollow: 'Unfollowed — messages and calls are off.', block: 'Blocked.', unblock: 'Unblocked.' };
 function friendStatusText(s) {
@@ -947,9 +982,10 @@ document.getElementById('friend-form').addEventListener('submit', async (e) => {
   const out = document.getElementById('friend-result');
   const action = document.getElementById('friend-action').value;
   try {
-    const r = await api('/api/messenger/connections', { method: 'POST', auth: true, body: {
-      action, otherUserId: document.getElementById('friend-id').value.trim() } });
+    const r = await api(`/api/friends/${action}`, { method: 'POST', auth: true, body: {
+      otherUserId: document.getElementById('friend-id').value.trim() } });
     out.textContent = FRIEND_DONE[action] + friendStatusText(r.status);
+    loadFriends();
   } catch (err) { out.textContent = `Failed: ${err.message}`; }
 });
 document.getElementById('friend-status-btn').addEventListener('click', async () => {
@@ -957,7 +993,7 @@ document.getElementById('friend-status-btn').addEventListener('click', async () 
   const id = document.getElementById('friend-id').value.trim();
   if (!id) { out.textContent = "Enter your friend's TriNetra ID first."; return; }
   try {
-    const r = await api(`/api/messenger/connections/${encodeURIComponent(id)}`, { auth: true });
+    const r = await api(`/api/friends/status/${encodeURIComponent(id)}`, { auth: true });
     out.textContent = friendStatusText(r.status).trim();
   } catch (err) { out.textContent = `Status could not be loaded: ${err.message}`; }
 });
@@ -969,8 +1005,15 @@ async function loadGroups() {
     const { groups } = await api('/api/groups', { auth: true });
     box.innerHTML = groups.length ? groups.map((g) =>
       `<article class="plan"><strong>${esc(g.name)}</strong>
-       <small> · ${g.type === 'complaint' ? 'Complaint/improvement group' : 'General group'}${g.category ? ' · ' + esc(g.category) : ''}</small>
-       <p>${esc(g.description)}</p></article>`).join('')
+       <small> · ${g.type === 'complaint' ? 'Complaint/improvement group' : 'General group'}${g.category ? ' · ' + esc(g.category) : ''}${g.privacy ? ' · ' + esc(g.privacy) : ''}</small>
+       <p>${esc(g.description)}</p>
+       <p class="post-actions">
+         <button type="button" data-group-join="${esc(g.id)}">Join group</button>
+         <button type="button" data-group-leave="${esc(g.id)}">Leave</button>
+         <button type="button" data-group-members="${esc(g.id)}">Members</button>
+         <span data-group-result="${esc(g.id)}" role="status"></span>
+       </p>
+       <div data-group-members-list="${esc(g.id)}"></div></article>`).join('')
       : '<p>No groups yet. Create the first group.</p>';
   } catch (err) { box.innerHTML = `<p>Groups could not be loaded: ${esc(err.message)}</p>`; }
 }
@@ -982,7 +1025,8 @@ document.getElementById('group-form').addEventListener('submit', async (e) => {
       name: document.getElementById('group-name').value,
       description: document.getElementById('group-desc').value,
       type: document.getElementById('group-type').value,
-      category: document.getElementById('group-category').value } });
+      category: document.getElementById('group-category').value,
+      privacy: document.getElementById('group-privacy').value } });
     out.textContent = 'Group created.';
     e.target.reset();
     loadGroups();
@@ -990,3 +1034,675 @@ document.getElementById('group-form').addEventListener('submit', async (e) => {
 });
 
 fillLanguageSelects();
+
+// ---- Phase 7: notifications, friends list, groups join/leave/members,
+// pages, live, boost, call token, messenger send, post edit/delete/save,
+// password reset, OAuth, OTP, file upload, memories/saved/help/professional.
+// Har kaam backend ke asal raste se; server error saaf dikhta hai,
+// koi dummy safalta nahi.
+const $id = (id) => document.getElementById(id);
+const postActionResult = (id, msg) => {
+  const el = document.querySelector(`[data-post-action-result="${CSS.escape(id)}"]`);
+  if (el) el.textContent = msg;
+};
+
+// ---------- Notifications: list + read + read-all + delete ----------
+async function loadNotifications() {
+  const box = $id('notifications-list');
+  const summary = $id('notifications-summary');
+  try {
+    const data = await api('/api/notifications', { auth: true });
+    const list = data.notifications || [];
+    summary.textContent = list.length
+      ? `${list.length} notification(s), ${data.unreadCount ?? 0} unread.`
+      : 'No notifications yet.';
+    box.innerHTML = list.length ? list.map((n) => `
+      <article class="plan${n.status === 'unread' ? ' unread' : ''}">
+        <strong>${esc(n.title || n.type || 'Notification')}</strong>
+        ${n.status === 'unread' ? '<small> · New</small>' : ''}
+        <p>${esc(n.description || n.text || '')}</p>
+        ${n.actorName ? `<p><small>From: ${esc(n.actorName)}</small></p>` : ''}
+        ${n.createdAt ? `<p><small>${esc(new Date(n.createdAt).toLocaleString())}</small></p>` : ''}
+        <p class="post-actions">
+          ${n.status === 'unread' ? `<button type="button" data-notif-read="${esc(n.id)}">Mark as read</button>` : ''}
+          <button type="button" data-notif-delete="${esc(n.id)}">Delete</button>
+          <span data-notif-result="${esc(n.id)}" role="status"></span>
+        </p>
+      </article>`).join('')
+      : '<p>Follow requests, comments, reactions, group joins and live alerts will appear here.</p>';
+  } catch (e) {
+    summary.textContent = '';
+    box.innerHTML = `<p>Notifications could not be loaded: ${esc(e.message)}</p>`;
+  }
+}
+$id('notifications-refresh').addEventListener('click', loadNotifications);
+$id('notifications-read-all').addEventListener('click', async () => {
+  const summary = $id('notifications-summary');
+  try {
+    const r = await api('/api/notifications/read-all', { method: 'POST', auth: true, body: {} });
+    summary.textContent = `${r.markedRead ?? 0} notification(s) marked as read.`;
+    loadNotifications();
+  } catch (e) { summary.textContent = `Failed: ${e.message}`; }
+});
+document.addEventListener('click', async (e) => {
+  const readBtn = e.target.closest('[data-notif-read]');
+  const delBtn = e.target.closest('[data-notif-delete]');
+  const btn = readBtn || delBtn;
+  if (!btn) return;
+  const id = readBtn ? readBtn.dataset.notifRead : delBtn.dataset.notifDelete;
+  const out = document.querySelector(`[data-notif-result="${CSS.escape(id)}"]`);
+  try {
+    if (readBtn) await api(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'POST', auth: true, body: {} });
+    else await api(`/api/notifications/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true });
+    loadNotifications();
+  } catch (err) { if (out) out.textContent = ` Failed: ${err.message}`; }
+});
+
+// ---------- Friends list (GET /api/friends buckets) ----------
+const FRIEND_BUCKETS = [
+  ['friends', 'Friends (you follow each other)', [['unfollow', 'Unfollow'], ['block', 'Block']]],
+  ['pendingIncoming', 'Follow requests for you', [['accept', 'Accept'], ['reject', 'Reject']]],
+  ['pendingOutgoing', 'Requests you sent', [['unfollow', 'Cancel request']]],
+  ['following', 'You follow', [['unfollow', 'Unfollow']]],
+  ['followers', 'They follow you', [['follow', 'Follow back'], ['block', 'Block']]],
+  ['blocked', 'Blocked', [['unblock', 'Unblock']]],
+];
+async function loadFriends() {
+  const box = $id('friends-list');
+  try {
+    const data = await api('/api/friends', { auth: true });
+    const html = FRIEND_BUCKETS.map(([key, label, actions]) => {
+      const ids = data[key] || [];
+      if (!ids.length) return '';
+      return `<h4>${label} (${ids.length})</h4>` + ids.map((id) => `
+        <article class="plan"><strong>${esc(id)}</strong>
+          <p class="post-actions">${actions.map(([a, l]) =>
+            `<button type="button" data-friend-action="${a}" data-friend-id="${esc(id)}">${l}</button>`).join('')}
+            <button type="button" data-friend-message="${esc(id)}">💬 Message</button>
+            <button type="button" data-friend-call="${esc(id)}">📞 Call</button>
+            <span data-friend-result="${esc(id)}" role="status"></span></p>
+        </article>`).join('');
+    }).join('');
+    box.innerHTML = html || '<p>No friends or requests yet. Send a follow request by TriNetra ID above.</p>';
+  } catch (e) {
+    box.innerHTML = `<p>Friends list could not be loaded: ${esc(e.message)}</p>`;
+  }
+}
+$id('friends-refresh').addEventListener('click', loadFriends);
+document.addEventListener('click', async (e) => {
+  const actBtn = e.target.closest('[data-friend-action]');
+  const msgBtn = e.target.closest('[data-friend-message]');
+  const callBtn = e.target.closest('[data-friend-call]');
+  if (msgBtn) {
+    $id('conversation-other').value = msgBtn.dataset.friendMessage;
+    showView('messenger');
+    $id('conversation-form').requestSubmit();
+    return;
+  }
+  if (callBtn) {
+    $id('call-other').value = callBtn.dataset.friendCall;
+    showView('messenger');
+    $id('call-form').requestSubmit();
+    return;
+  }
+  if (!actBtn) return;
+  const id = actBtn.dataset.friendId;
+  const out = document.querySelector(`[data-friend-result="${CSS.escape(id)}"]`);
+  try {
+    await api(`/api/friends/${actBtn.dataset.friendAction}`,
+      { method: 'POST', auth: true, body: { otherUserId: id } });
+    loadFriends();
+  } catch (err) { if (out) out.textContent = ` Failed: ${err.message}`; }
+});
+
+// ---------- Groups join/leave/members ----------
+document.addEventListener('click', async (e) => {
+  const join = e.target.closest('[data-group-join]');
+  const leave = e.target.closest('[data-group-leave]');
+  const members = e.target.closest('[data-group-members]');
+  const btn = join || leave || members;
+  if (!btn) return;
+  const id = join?.dataset.groupJoin || leave?.dataset.groupLeave || members.dataset.groupMembers;
+  const out = document.querySelector(`[data-group-result="${CSS.escape(id)}"]`);
+  try {
+    if (members) {
+      const r = await api(`/api/groups/${encodeURIComponent(id)}/members`, { auth: true });
+      const list = document.querySelector(`[data-group-members-list="${CSS.escape(id)}"]`);
+      list.innerHTML = `<p>${r.memberCount ?? (r.memberIds || []).length} member(s):</p>` +
+        (r.memberIds || []).map((m) => `<p>👤 ${esc(m)}</p>`).join('');
+      if (out) out.textContent = '';
+    } else {
+      const r = await api(`/api/groups/${encodeURIComponent(id)}/${join ? 'join' : 'leave'}`,
+        { method: 'POST', auth: true, body: {} });
+      if (out) out.textContent = join
+        ? ` Joined. Members now: ${r.group?.memberCount ?? ''}`
+        : ` Left the group. Members now: ${r.group?.memberCount ?? ''}`;
+    }
+  } catch (err) { if (out) out.textContent = ` Failed: ${err.message}`; }
+});
+
+// ---------- Pages create/list/follow/unfollow ----------
+async function loadPages() {
+  const box = $id('pages');
+  try {
+    const { pages } = await api('/api/pages', { auth: true });
+    box.innerHTML = pages.length ? pages.map((pg) => `
+      <article class="plan"><strong>${esc(pg.name)}</strong>
+        <small>${pg.category ? ' · ' + esc(pg.category) : ''} · ${pg.followerCount ?? 0} follower(s)</small>
+        <p>${esc(pg.description)}</p>
+        ${mediaHtml(pg.photoUrl, 'image', pg.name)}
+        <p class="post-actions">
+          ${pg.isFollowing
+            ? `<button type="button" data-page-unfollow="${esc(pg.id)}">Unfollow</button>`
+            : `<button type="button" data-page-follow="${esc(pg.id)}">Follow</button>`}
+          <span data-page-result="${esc(pg.id)}" role="status"></span>
+        </p>
+      </article>`).join('')
+      : '<p>No Pages yet. Create the first Page above.</p>';
+  } catch (e) { box.innerHTML = `<p>Pages could not be loaded: ${esc(e.message)}</p>`; }
+}
+$id('page-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('page-result');
+  try {
+    await api('/api/pages', { method: 'POST', auth: true, body: {
+      name: $id('page-name').value,
+      description: $id('page-desc').value,
+      category: $id('page-category').value } });
+    out.textContent = 'Page created.';
+    e.target.reset();
+    loadPages();
+  } catch (err) { out.textContent = `Page creation failed: ${err.message}`; }
+});
+document.addEventListener('click', async (e) => {
+  const follow = e.target.closest('[data-page-follow]');
+  const unfollow = e.target.closest('[data-page-unfollow]');
+  const btn = follow || unfollow;
+  if (!btn) return;
+  const id = follow ? follow.dataset.pageFollow : unfollow.dataset.pageUnfollow;
+  const out = document.querySelector(`[data-page-result="${CSS.escape(id)}"]`);
+  try {
+    await api(`/api/pages/${encodeURIComponent(id)}/${follow ? 'follow' : 'unfollow'}`,
+      { method: 'POST', auth: true, body: {} });
+    loadPages();
+  } catch (err) { if (out) out.textContent = ` Failed: ${err.message}`; }
+});
+
+// ---------- Live start/list/join/end ----------
+// Token server se asal aata hai; browser ke andar video chalane ke
+// liye Agora SDK chahiye, isliye token milne par sach likha jata hai,
+// nakli "live chal raha hai" nahi.
+function tokenSummary(t) {
+  if (!t) return '';
+  const parts = [];
+  if (t.channel || t.roomId) parts.push(`room: ${t.channel || t.roomId}`);
+  if (t.appId) parts.push(`appId: ${t.appId}`);
+  if (t.uid !== undefined) parts.push(`uid: ${t.uid}`);
+  if (t.expiresAt || t.expire) parts.push(`expires: ${t.expiresAt || t.expire}`);
+  return parts.join(' · ');
+}
+async function loadLive() {
+  const box = $id('live-list');
+  try {
+    const { lives } = await api('/api/live', { auth: true });
+    box.innerHTML = lives.length ? lives.map((l) => `
+      <article class="plan"><strong>🔴 ${esc(l.text || 'Live')}</strong>
+        <p>By ${esc(l.authorName || '')} · ${l.viewerCount ?? 0} viewer(s)${l.location ? ' · ' + esc(l.location) : ''}</p>
+        <p class="post-actions">
+          <button type="button" data-live-join="${esc(l.id)}">Join live</button>
+          ${!currentUser || l.authorId === currentUser.id
+            ? `<button type="button" data-live-end="${esc(l.id)}">End live</button>` : ''}
+          <span data-live-result="${esc(l.id)}" role="status"></span>
+        </p>
+      </article>`).join('')
+      : '<p>Nobody is live right now. Go live with the form above.</p>';
+  } catch (e) { box.innerHTML = `<p>Live list could not be loaded: ${esc(e.message)}</p>`; }
+}
+$id('live-refresh').addEventListener('click', loadLive);
+$id('live-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('live-result');
+  out.textContent = 'Starting live…';
+  try {
+    const r = await api('/api/live/start', { method: 'POST', auth: true, body: {
+      title: $id('live-title').value,
+      location: $id('live-location').value } });
+    out.textContent = `Live created on the server (${tokenSummary(r.host)}). ` +
+      `${r.followersNotified ?? 0} follower(s) notified. ` +
+      'The host token is ready; in-browser video needs the Agora SDK, which is not loaded on this page yet.';
+    e.target.reset();
+    loadLive();
+  } catch (err) { out.textContent = `Live could not start: ${err.message}`; }
+});
+document.addEventListener('click', async (e) => {
+  const join = e.target.closest('[data-live-join]');
+  const end = e.target.closest('[data-live-end]');
+  const btn = join || end;
+  if (!btn) return;
+  const id = join ? join.dataset.liveJoin : end.dataset.liveEnd;
+  const out = document.querySelector(`[data-live-result="${CSS.escape(id)}"]`);
+  try {
+    const r = await api(`/api/live/${encodeURIComponent(id)}/${join ? 'join' : 'end'}`,
+      { method: 'POST', auth: true, body: {} });
+    if (out) out.textContent = join
+      ? ` Joined on the server (${tokenSummary(r.viewer)}). Viewers: ${r.live?.viewerCount ?? ''}. In-browser video needs the Agora SDK, not loaded here yet.`
+      : ' Live ended.';
+    if (end) loadLive();
+  } catch (err) { if (out) out.textContent = ` Failed: ${err.message}`; }
+});
+
+// ---------- Boost plans/apply/mine/cancel ----------
+async function loadBoostPlans() {
+  const box = $id('boost-plans');
+  const select = $id('boost-plan');
+  try {
+    const { plans } = await api('/api/boost/plans', { auth: true });
+    select.innerHTML = plans.map((pl) =>
+      `<option value="${esc(pl.id)}">${esc(pl.name)} — ₹${Number(pl.priceInr).toLocaleString('en-IN')} / ${esc(pl.period)}</option>`).join('');
+    box.innerHTML = plans.map((pl) =>
+      `<p>🚀 ${esc(pl.name)}: ₹${Number(pl.priceInr).toLocaleString('en-IN')} (${esc(pl.period)}, ${pl.durationDays} day(s))</p>`).join('') +
+      '<p class="note">Paid boost needs a completed payment for that plan first (checkout above). Everything is free for the owner.</p>';
+  } catch (e) { box.innerHTML = `<p>Boost plans could not be loaded: ${esc(e.message)}</p>`; }
+}
+async function loadBoostMine() {
+  const box = $id('boost-mine');
+  try {
+    const { boosted } = await api('/api/boost/mine', { auth: true });
+    box.innerHTML = boosted.length ? boosted.map((b) => `
+      <article class="plan"><p>${esc(b.text || b.id)}</p>
+        <p>Plan: ${esc(b.boostPlanId)} · ${b.boostActive ? 'Active' : 'Not active'} until ${esc(b.boostedUntil || '')}</p>
+        ${b.boostActive ? `<p><button type="button" data-boost-cancel="${esc(b.id)}">Cancel boost</button>
+        <span data-boost-cancel-result="${esc(b.id)}" role="status"></span></p>` : ''}
+      </article>`).join('')
+      : '<p>No boosted posts yet.</p>';
+  } catch (e) { box.innerHTML = `<p>Boosted posts could not be loaded: ${esc(e.message)}</p>`; }
+}
+$id('boost-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('boost-result');
+  try {
+    const r = await api('/api/boost', { method: 'POST', auth: true, body: {
+      postId: $id('boost-post-id').value.trim(),
+      planId: $id('boost-plan').value } });
+    out.textContent = `Boost applied: ${r.boost.planId}, active until ${r.boost.boostedUntil}` +
+      (r.boost.ownerFree ? ' (free for owner).' : '.');
+    loadBoostMine();
+    loadSocial();
+  } catch (err) { out.textContent = `Boost failed: ${err.message}`; }
+});
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-boost-cancel]');
+  if (!btn) return;
+  const id = btn.dataset.boostCancel;
+  const out = document.querySelector(`[data-boost-cancel-result="${CSS.escape(id)}"]`);
+  try {
+    await api(`/api/boost/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true });
+    loadBoostMine();
+  } catch (err) { if (out) out.textContent = ` Failed: ${err.message}`; }
+});
+
+// ---------- Post edit/delete/save/boost button ----------
+document.addEventListener('click', async (e) => {
+  const editBtn = e.target.closest('[data-edit-post]');
+  const delBtn = e.target.closest('[data-delete-post]');
+  const saveBtn = e.target.closest('[data-save-post]');
+  const boostBtn = e.target.closest('[data-boost-post]');
+  if (editBtn) {
+    const form = document.querySelector(`[data-edit-form="${CSS.escape(editBtn.dataset.editPost)}"]`);
+    if (form) form.hidden = !form.hidden;
+    return;
+  }
+  if (boostBtn) {
+    $id('boost-post-id').value = boostBtn.dataset.boostPost;
+    showView('dashboard');
+    loadBoostPlans();
+    loadBoostMine();
+    return;
+  }
+  if (saveBtn) {
+    const id = saveBtn.dataset.savePost;
+    try {
+      await api('/api/saved', { method: 'POST', auth: true, body: { postId: id } });
+      postActionResult(id, ' Saved. See it in Menu → Saved.');
+    } catch (err) { postActionResult(id, ` Save failed: ${err.message}`); }
+    return;
+  }
+  if (delBtn) {
+    const id = delBtn.dataset.deletePost;
+    if (!confirm('Delete this post permanently?')) return;
+    try {
+      await api(`/api/posts/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true });
+      loadSocial();
+    } catch (err) { postActionResult(id, ` Delete failed: ${err.message}`); }
+  }
+});
+document.addEventListener('submit', async (e) => {
+  const form = e.target.closest('[data-edit-form]');
+  if (!form) return;
+  e.preventDefault();
+  const id = form.dataset.editForm;
+  const inputs = form.querySelectorAll('input');
+  try {
+    await api(`/api/posts/${encodeURIComponent(id)}`, { method: 'PUT', auth: true, body: {
+      text: inputs[0].value, location: inputs[1].value } });
+    postActionResult(id, ' Post updated.');
+    loadSocial();
+  } catch (err) { postActionResult(id, ` Edit failed: ${err.message}`); }
+});
+
+// ---------- Messenger: open/start conversation, thread, send, call token ----------
+let openConversationId = null;
+async function loadThread(conversationId, name) {
+  openConversationId = conversationId;
+  $id('chat-thread').hidden = false;
+  $id('chat-thread-title').textContent = `Chat · ${name || conversationId}`;
+  const box = $id('chat-messages');
+  try {
+    const { messages } = await api(
+      `/api/messenger/conversations/${encodeURIComponent(conversationId)}/messages`, { auth: true });
+    box.innerHTML = messages.length ? messages.map((m) => `
+      <article class="plan"><strong>${esc(m.senderName || m.senderId)}</strong>
+        <p>${esc(m.text)}</p>${mediaHtml(m.mediaUrl, m.mediaType, m.senderName)}${translateHtml(m.text)}
+        ${m.createdAt ? `<p><small>${esc(new Date(m.createdAt).toLocaleString())}</small></p>` : ''}
+      </article>`).join('')
+      : '<p>No messages yet. Send the first message below.</p>';
+  } catch (e) { box.innerHTML = `<p>Messages could not be loaded: ${esc(e.message)}</p>`; }
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-open-chat]');
+  if (btn) loadThread(btn.dataset.openChat, btn.dataset.chatName);
+});
+$id('conversation-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('conversation-result');
+  const participants = $id('conversation-participants').value
+    .split(',').map((x) => x.trim()).filter(Boolean);
+  try {
+    const body = participants.length
+      ? { type: 'group', participantIds: participants, name: $id('conversation-name').value }
+      : { otherUserId: $id('conversation-other').value.trim() };
+    const r = await api('/api/messenger/conversations', { method: 'POST', auth: true, body });
+    out.textContent = 'Conversation opened.';
+    await loadPhase4();
+    loadThread(r.conversation.id, r.conversation.name || r.conversation.type);
+  } catch (err) { out.textContent = `Conversation failed: ${err.message}`; }
+});
+$id('chat-send-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('chat-send-result');
+  if (!openConversationId) { out.textContent = 'Open a conversation first.'; return; }
+  try {
+    await api(`/api/messenger/conversations/${encodeURIComponent(openConversationId)}/messages`,
+      { method: 'POST', auth: true, body: {
+        text: $id('chat-send-text').value,
+        mediaUrl: $id('chat-send-media').value } });
+    e.target.reset();
+    out.textContent = 'Message sent.';
+    loadThread(openConversationId, $id('chat-thread-title').textContent.replace(/^Chat · /, ''));
+  } catch (err) { out.textContent = `Message failed: ${err.message}`; }
+});
+$id('call-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('call-result');
+  out.textContent = 'Getting call token…';
+  try {
+    const body = {};
+    const other = $id('call-other').value.trim();
+    const room = $id('call-room').value.trim();
+    if (other) body.otherUserId = other;
+    if (room) body.roomId = room;
+    const r = await api('/api/calls/token', { method: 'POST', auth: true, body });
+    out.textContent = `Call token received from the server (${tokenSummary(r)}). ` +
+      'In-browser calling needs the Agora SDK, which is not loaded on this page yet — no fake call was started.';
+  } catch (err) { out.textContent = `Call token failed: ${err.message}`; }
+});
+
+// ---------- File upload (POST /api/media/upload, base64) ----------
+async function fileToBase64(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < buf.length; i += 32768) {
+    bin += String.fromCharCode(...buf.subarray(i, i + 32768));
+  }
+  return btoa(bin);
+}
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-upload-for]');
+  if (!btn) return;
+  const targetId = btn.dataset.uploadFor;
+  const file = $id(btn.dataset.uploadFile)?.files?.[0];
+  const out = document.querySelector(`[data-upload-result="${CSS.escape(targetId)}"]`);
+  if (!file) { if (out) out.textContent = 'Choose a file first.'; return; }
+  if (out) out.textContent = `Uploading ${file.name} (${Math.round(file.size / 1024)} KB)…`;
+  try {
+    const r = await api('/api/media/upload', { method: 'POST', auth: true, body: {
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      contentBase64: await fileToBase64(file) } });
+    const url = r.url || r.mediaUrl || r.fileUrl || '';
+    if (url) {
+      $id(targetId).value = url;
+      if (out) out.textContent = `Uploaded: ${r.name || file.name}. Link filled in above.`;
+    } else if (out) {
+      out.textContent = `Uploaded to TriNetra storage: ${r.name || file.name} (file ID: ${r.fileId || '—'}). ` +
+        'The server did not return a public link for this file, so it cannot be attached to a post yet — post with an https link, or ask support.';
+    }
+  } catch (err) { if (out) out.textContent = `Upload failed: ${err.message}`; }
+});
+
+// ---------- Password reset (request + confirm from link) ----------
+$id('forgot-btn').addEventListener('click', () => {
+  const form = $id('reset-request-form');
+  form.hidden = !form.hidden;
+  if (!form.hidden && $id('auth-email').value.includes('@')) {
+    $id('reset-email').value = $id('auth-email').value.trim();
+  }
+});
+$id('reset-request-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('reset-result');
+  try {
+    const r = await api('/api/auth/password/reset-request', { method: 'POST', body: {
+      email: $id('reset-email').value.trim(),
+      redirectUrl: `${location.origin}${location.pathname}` } });
+    out.textContent = r.message || 'If this email has an account, a reset link has been sent.';
+  } catch (err) { out.textContent = `Reset link failed: ${err.message}`; }
+});
+$id('reset-confirm-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('reset-result');
+  try {
+    const r = await api('/api/auth/password/reset-confirm', { method: 'POST', body: {
+      userId: $id('reset-user-id').value.trim(),
+      secret: $id('reset-secret').value.trim(),
+      password: $id('reset-password').value } });
+    out.textContent = r.message || 'Password changed. Log in with the new password.';
+    e.target.reset();
+    e.target.hidden = true;
+  } catch (err) { out.textContent = `Password reset failed: ${err.message}`; }
+});
+// Reset link se aaye to userId/secret khud bhar jaye.
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('userId') && q.get('secret')) {
+    $id('reset-user-id').value = q.get('userId');
+    $id('reset-secret').value = q.get('secret');
+    $id('reset-confirm-form').hidden = false;
+    $id('reset-result').textContent = 'Set your new password below.';
+  }
+}
+
+// ---------- OAuth buttons (providers server se) ----------
+async function loadOAuthProviders() {
+  const box = $id('oauth-buttons');
+  try {
+    const data = await api('/api/auth/oauth/providers');
+    const loginProviders = (data.providers || []).filter((pr) => pr.loginAllowed);
+    box.innerHTML = loginProviders.length ? loginProviders.map((pr) =>
+      `<button type="button" data-oauth="${esc(pr.id)}">Continue with ${esc(pr.name)}</button>`).join('')
+      : '<p>No social login providers returned by the server.</p>';
+    if (!data.appwriteConfigured) {
+      $id('oauth-result').textContent =
+        `Social login server setup is incomplete (missing: ${(data.missing || []).join(', ')}). Email login still works.`;
+    }
+  } catch (e) {
+    box.innerHTML = `<p>Login options could not be loaded: ${esc(e.message)}</p>`;
+  }
+}
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-oauth]');
+  if (!btn) return;
+  const out = $id('oauth-result');
+  out.textContent = `Opening ${btn.dataset.oauth} login…`;
+  try {
+    const back = encodeURIComponent(`${location.origin}${location.pathname}`);
+    const r = await api(
+      `/api/auth/oauth/${encodeURIComponent(btn.dataset.oauth)}/redirect?format=json&successUrl=${back}&failureUrl=${back}`);
+    if (!r.redirectUrl) throw new Error('Server did not return a login link.');
+    location.href = r.redirectUrl;
+  } catch (err) { out.textContent = `Social login failed: ${err.message}`; }
+});
+$id('github-ai-btn').addEventListener('click', async () => {
+  const out = $id('github-ai-result');
+  try {
+    const back = encodeURIComponent(`${location.origin}${location.pathname}`);
+    const r = await api(
+      `/api/auth/oauth/github/redirect?format=json&purpose=ai&successUrl=${back}&failureUrl=${back}`,
+      { auth: true });
+    if (!r.redirectUrl) throw new Error('Server did not return a GitHub link.');
+    location.href = r.redirectUrl;
+  } catch (err) { out.textContent = `GitHub connect failed: ${err.message}`; }
+});
+loadOAuthProviders();
+
+// ---------- Phone OTP login ----------
+let otpUserId = null;
+$id('otp-request-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('otp-result');
+  try {
+    const r = await api('/api/auth/phone/otp-request', { method: 'POST', body: {
+      phone: $id('otp-phone').value.trim() } });
+    otpUserId = r.userId || r.tokenId;
+    if (!otpUserId) throw new Error('Server did not return a user ID for OTP verification.');
+    $id('otp-verify-form').hidden = false;
+    out.textContent = r.message || 'OTP sent by SMS. Enter it below.';
+  } catch (err) { out.textContent = `OTP could not be sent: ${err.message}`; }
+});
+$id('otp-verify-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('otp-result');
+  try {
+    const r = await api('/api/auth/phone/otp-verify', { method: 'POST', body: {
+      userId: otpUserId, otp: $id('otp-code').value.trim() } });
+    setToken(r.sessionSecret);
+    const me = await api('/api/auth/me', { auth: true });
+    showAuthState(me.user, me.isOwner);
+    await loadProfile().catch(() => {});
+    out.textContent = 'Logged in with OTP.';
+  } catch (err) { out.textContent = `OTP login failed: ${err.message}`; }
+});
+
+// ---------- Memories / Saved / Help / Professional ----------
+// Backend ke ye raste dusre agent ke saath pakke naam se jude hain:
+// /api/memories, /api/saved, /api/support, /api/professional.
+// Server error aaye to wahi saaf dikhta hai.
+function genericItemCard(item, extraButtons = '') {
+  const post = item.post || item;
+  const title = post.title || post.name || post.subject || post.authorName || '';
+  const text = post.text || post.description || post.message || post.caption || '';
+  return `<article class="plan">${title ? `<strong>${esc(title)}</strong>` : ''}
+    ${text ? `<p>${esc(text)}</p>` : ''}
+    ${mediaHtml(post.mediaUrl, post.mediaType, title)}
+    ${post.createdAt ? `<p><small>${esc(new Date(post.createdAt).toLocaleString())}</small></p>` : ''}
+    ${extraButtons}</article>`;
+}
+const firstList = (data, keys) => {
+  for (const k of keys) if (Array.isArray(data?.[k])) return data[k];
+  return [];
+};
+async function loadMemories() {
+  const box = $id('memories-list');
+  try {
+    const data = await api('/api/memories', { auth: true });
+    const items = firstList(data, ['memories', 'posts', 'items']);
+    box.innerHTML = items.length ? items.map((it) => genericItemCard(it)).join('')
+      : '<p>No memories yet. Your old posts will appear here.</p>';
+  } catch (e) { box.innerHTML = `<p>Memories could not be loaded: ${esc(e.message)}</p>`; }
+}
+$id('memories-refresh').addEventListener('click', loadMemories);
+
+async function loadSaved() {
+  const box = $id('saved-list');
+  try {
+    const data = await api('/api/saved', { auth: true });
+    const items = firstList(data, ['saved', 'items', 'posts']);
+    box.innerHTML = items.length ? items.map((it) => {
+      const postId = it.postId || it.post?.id || it.id;
+      return genericItemCard(it,
+        `<p><button type="button" data-unsave="${esc(postId)}">Remove from Saved</button>
+         <span data-unsave-result="${esc(postId)}" role="status"></span></p>`);
+    }).join('') : '<p>Nothing saved yet. Use the Save button on any post.</p>';
+  } catch (e) { box.innerHTML = `<p>Saved posts could not be loaded: ${esc(e.message)}</p>`; }
+}
+$id('saved-refresh').addEventListener('click', loadSaved);
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-unsave]');
+  if (!btn) return;
+  const id = btn.dataset.unsave;
+  const out = document.querySelector(`[data-unsave-result="${CSS.escape(id)}"]`);
+  try {
+    await api(`/api/saved/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true });
+    loadSaved();
+  } catch (err) { if (out) out.textContent = ` Failed: ${err.message}`; }
+});
+
+async function loadSupport() {
+  const box = $id('support-list');
+  try {
+    const data = await api('/api/support', { auth: true });
+    const items = firstList(data, ['tickets', 'requests', 'support', 'items']);
+    box.innerHTML = items.length ? items.map((it) => genericItemCard(it,
+      it.status ? `<p>Status: ${esc(it.status)}</p>` : '')).join('')
+      : '<p>No support requests yet.</p>';
+  } catch (e) { box.innerHTML = `<p>Support requests could not be loaded: ${esc(e.message)}</p>`; }
+}
+$id('support-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('support-result');
+  try {
+    await api('/api/support', { method: 'POST', auth: true, body: {
+      subject: $id('support-subject').value,
+      category: $id('support-category').value,
+      message: $id('support-message').value } });
+    out.textContent = 'Support request sent. Track it below.';
+    e.target.reset();
+    loadSupport();
+  } catch (err) { out.textContent = `Support request failed: ${err.message}`; }
+});
+
+async function loadProfessional() {
+  const box = $id('professional-status');
+  try {
+    const data = await api('/api/professional', { auth: true });
+    const pro = data.professional || data.profile || data;
+    const enabled = pro.enabled === true || pro.professionalMode === true || pro.isProfessional === true;
+    $id('professional-enabled').checked = enabled;
+    if (pro.category) $id('professional-category').value = pro.category;
+    box.innerHTML = `<p>Professional mode is <strong>${enabled ? 'ON' : 'OFF'}</strong>` +
+      `${pro.category ? ` · Category: ${esc(pro.category)}` : ''}` +
+      `${pro.status ? ` · Status: ${esc(pro.status)}` : ''}</p>`;
+  } catch (e) { box.innerHTML = `<p>Professional status could not be loaded: ${esc(e.message)}</p>`; }
+}
+$id('professional-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $id('professional-result');
+  try {
+    await api('/api/professional', { method: 'POST', auth: true, body: {
+      enabled: $id('professional-enabled').checked,
+      professionalMode: $id('professional-enabled').checked,
+      category: $id('professional-category').value } });
+    out.textContent = 'Professional settings saved.';
+    loadProfessional();
+  } catch (err) { out.textContent = `Could not save: ${err.message}`; }
+});
