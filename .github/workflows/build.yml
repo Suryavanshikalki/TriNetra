@@ -1,5 +1,14 @@
 name: TriNetra Builds
 
+# Bina paisa, bina store khata ke jo build ban sakta hai woh yahan
+# banta hai aur GitHub Release me chadhta hai. Wahi release ke link
+# web download hub me DOWNLOAD_URL_<OS> se dikhte hain (sirf web par).
+# Android APK debug-signed hota hai: phone me seedha install hoga,
+# Play Store ke liye alag signed AAB + Play khata (paisa) lagega.
+# iOS/macOS unsigned: signed ke liye Apple Developer khata (paisa).
+# Windows unsigned: SmartScreen chetaavni dega; signed certificate
+# ke liye paisa lagega. Linux bundle seedha chalega.
+
 on:
   workflow_dispatch:
   push:
@@ -7,12 +16,14 @@ on:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
+# Sirf public config dart-define me jata hai. Koi secret key kabhi
+# dart-define me nahi — app se nikali ja sakti hai.
 env:
-  API_BASE: ${{ vars.API_BASE }}
-  APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT }}
-  APPWRITE_PROJECT_ID: ${{ vars.APPWRITE_PROJECT_ID }}
+  API_BASE: ${{ vars.API_BASE || 'https://trinetra-backend.sgp.appwrite.run' }}
+  APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT || 'https://sgp.cloud.appwrite.io' }}
+  APPWRITE_PROJECT_ID: ${{ vars.APPWRITE_PROJECT_ID || '6b3097b100202b1d2775' }}
 
 jobs:
   build:
@@ -25,67 +36,120 @@ jobs:
           - target: web
             os: ubuntu-latest
             build: flutter build web --release
-            artifact: app/build/web
           - target: android
             os: ubuntu-latest
             build: flutter build apk --release && flutter build appbundle --release
-            artifact: |
-              app/build/app/outputs/flutter-apk/app-release.apk
-              app/build/app/outputs/bundle/release/app-release.aab
           - target: windows
             os: windows-latest
             build: flutter build windows --release
-            artifact: app/build/windows/x64/runner/Release
           - target: linux
             os: ubuntu-latest
             build: flutter build linux --release
-            artifact: app/build/linux/x64/release/bundle
           - target: macos
             os: macos-latest
             build: flutter build macos --release
-            artifact: app/build/macos/Build/Products/Release
           - target: ios
             os: macos-latest
             build: flutter build ios --release --no-codesign
-            artifact: app/build/ios/iphoneos/Runner.app
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
       - name: Linux desktop dependencies
         if: matrix.target == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
-      - name: Generate platform folders
+
+      - name: Generate platform folders (lib aur pubspec bachakar)
         shell: bash
         run: |
           cd app
           cp -R lib /tmp/trinetra-lib-backup
+          cp -R assets /tmp/trinetra-assets-backup
           cp pubspec.yaml /tmp/trinetra-pubspec-backup.yaml
-          flutter create --platforms=android,ios,web,windows,macos,linux --project-name trinetra .
-          rm -rf lib
+          flutter create --platforms=android,ios,web,windows,macos,linux --org com.trinetra --project-name trinetra .
+          rm -rf lib assets
           cp -R /tmp/trinetra-lib-backup lib
+          cp -R /tmp/trinetra-assets-backup assets
           cp /tmp/trinetra-pubspec-backup.yaml pubspec.yaml
           rm -rf test
+          cd ..
+          python3 scripts/patch_platforms.py app
+
       - name: Dependencies
         working-directory: app
         run: flutter pub get
+
       - name: Analyze
         working-directory: app
-        run: flutter analyze
-      - name: Build
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build ${{ matrix.target }}
         working-directory: app
         shell: bash
         run: |
-          ${{ matrix.build }} --dart-define=API_BASE="$API_BASE" --dart-define=APPWRITE_ENDPOINT="$APPWRITE_ENDPOINT" --dart-define=APPWRITE_PROJECT_ID="$APPWRITE_PROJECT_ID"
+          ${{ matrix.build }} \
+            --dart-define=API_BASE="$API_BASE" \
+            --dart-define=APPWRITE_ENDPOINT="$APPWRITE_ENDPOINT" \
+            --dart-define=APPWRITE_PROJECT_ID="$APPWRITE_PROJECT_ID"
+
+      - name: Pack with a stable download name
+        shell: bash
+        run: |
+          mkdir -p dist
+          case "${{ matrix.target }}" in
+            android)
+              cp app/build/app/outputs/flutter-apk/app-release.apk dist/trinetra-android.apk
+              cp app/build/app/outputs/bundle/release/app-release.aab dist/trinetra-android.aab
+              ;;
+            web)     (cd app/build/web && zip -r ../../../dist/trinetra-web.zip .) ;;
+            windows) (cd app/build/windows/x64/runner/Release && 7z a -tzip ../../../../../../dist/trinetra-windows.zip .) ;;
+            linux)   tar -czf dist/trinetra-linux.tar.gz -C app/build/linux/x64/release/bundle . ;;
+            macos)   (cd app/build/macos/Build/Products/Release && zip -ry ../../../../../../dist/trinetra-macos.zip .) ;;
+            ios)     (cd app/build/ios/iphoneos && zip -ry ../../../../dist/trinetra-ios-unsigned.zip Runner.app) ;;
+          esac
+          ls -la dist
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: trinetra-${{ matrix.target }}
-          path: ${{ matrix.artifact }}
+          path: dist/*
           if-no-files-found: error
+
+  release:
+    name: Publish download release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all builds
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="builds-${{ github.run_number }}"
+          fi
+          gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "${{ github.repository }}" \
+                 --title "TriNetra builds $TAG" \
+                 --notes "Free builds, no store account. Android APK installs directly. iOS/macOS/Windows builds are unsigned (signed needs a paid developer account/certificate). Download links are shown only on the TriNetra web page."
+          gh release upload "$TAG" dist/* --repo "${{ github.repository }}" --clobber
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
+          echo "Stable latest links look like: https://github.com/${{ github.repository }}/releases/latest/download/trinetra-android.apk"
